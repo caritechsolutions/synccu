@@ -42,6 +42,13 @@ final class ReportController
         $perPage = min(100, max(1, (int) ($request->query('per_page', '50'))));
         $offset = ($page - 1) * $perPage;
 
+        // Completed transactions only; a transfer is stored as two rows (out and in)
+        // sharing one reference, so keep a single row per transfer.
+        $where = "t.tenant_id = ? AND t.status = 'completed' AND t.created_at BETWEEN ? AND ?
+                  AND NOT (t.type = 'transfer' AND t.id <> (SELECT MIN(x.id) FROM transactions x
+                           WHERE x.tenant_id = t.tenant_id AND x.reference_number = t.reference_number AND x.type = 'transfer'))";
+        $params = [$tenantId, $from, $to];
+
         $items = $this->db->fetchAll(
             "SELECT t.id, t.reference_number, t.type, t.amount, t.description,
                     t.created_at, t.metadata,
@@ -49,18 +56,30 @@ final class ReportController
                     CONCAT(u.first_name, ' ', u.last_name) AS member_name
              FROM transactions t
              LEFT JOIN accounts a ON a.id = t.account_id
-             LEFT JOIN users u ON u.id = t.processed_by AND u.tenant_id = t.tenant_id
-             WHERE t.tenant_id = ? AND t.created_at BETWEEN ? AND ?
-             ORDER BY t.created_at DESC
+             LEFT JOIN users u ON u.id = a.user_id AND u.tenant_id = t.tenant_id
+             WHERE {$where}
+             ORDER BY t.created_at ASC, t.id ASC
              LIMIT {$perPage} OFFSET {$offset}",
-            [$tenantId, $from, $to],
+            $params,
         );
 
-        $total = (int) $this->db->fetchColumn(
-            "SELECT COUNT(*) FROM transactions
-             WHERE tenant_id = ? AND created_at BETWEEN ? AND ?",
-            [$tenantId, $from, $to],
-        );
+        $total = (int) $this->db->fetchColumn("SELECT COUNT(*) FROM transactions t WHERE {$where}", $params);
+
+        // Period totals: every transaction posts equal debits and credits, so the
+        // period's debit total = credit total = sum of amounts. Count the ledger
+        // lines too (2 per transaction; 4 for a loan payment split into interest
+        // and principal).
+        $periodAmount = (float) ($this->db->fetchColumn("SELECT COALESCE(SUM(ABS(t.amount)), 0) FROM transactions t WHERE {$where}", $params) ?? 0);
+        $lineCount = $total * 2;
+        $lpRows = $this->db->fetchAll("SELECT t.metadata FROM transactions t WHERE {$where} AND t.type = 'loan_payment'", $params);
+        foreach ($lpRows as $lp) {
+            $m = json_decode($lp['metadata'] ?? '{}', true) ?: [];
+            if ((float) ($m['principal'] ?? 0) > 0 && (float) ($m['interest'] ?? 0) > 0) {
+                $lineCount += 2;
+            } elseif ((float) ($m['principal'] ?? 0) <= 0 && (float) ($m['interest'] ?? 0) <= 0) {
+                $lineCount -= 2;
+            }
+        }
 
         // Build ledger-style lines for each transaction
         foreach ($items as &$item) {
@@ -135,7 +154,20 @@ final class ReportController
         }
         unset($item);
 
-        return Response::paginated($items, $total, $page, $perPage);
+        return Response::json([
+            'data' => $items,
+            'meta' => [
+                'total'          => $total,            // transactions in the period
+                'total_lines'    => $lineCount,        // ledger lines in the period
+                'page'           => $page,
+                'per_page'       => $perPage,
+                'total_pages'    => (int) ceil($total / max($perPage, 1)),
+                'period_debits'  => round($periodAmount, 2),
+                'period_credits' => round($periodAmount, 2),
+                'from'           => $from,
+                'to'             => substr($to, 0, 10),
+            ],
+        ]);
     }
 
     /**
@@ -713,8 +745,10 @@ final class ReportController
                             a.account_number
                      FROM transactions t
                      LEFT JOIN accounts a ON a.id = t.account_id
-                     WHERE t.tenant_id = ? AND t.created_at BETWEEN ? AND ?
-                     ORDER BY t.created_at DESC
+                     WHERE t.tenant_id = ? AND t.status = 'completed' AND t.created_at BETWEEN ? AND ?
+                       AND NOT (t.type = 'transfer' AND t.id <> (SELECT MIN(x.id) FROM transactions x
+                                WHERE x.tenant_id = t.tenant_id AND x.reference_number = t.reference_number AND x.type = 'transfer'))
+                     ORDER BY t.created_at ASC, t.id ASC
                      LIMIT 10000",
                     [$tenantId, $from, $to]
                 );
