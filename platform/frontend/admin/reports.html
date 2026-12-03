@@ -202,7 +202,7 @@
           <h3 id="reportTitle" style="margin:0">Income Statement</h3>
           <span class="text-muted" id="reportDateRange"></span>
         </div>
-        <div id="reportContent" style="padding:1.5rem">
+        <div id="reportContent" style="padding:1.25rem 1rem">
           <p style="text-align:center;color:var(--text-muted);padding:2rem 0">Click "Generate Report" to load data.</p>
         </div>
       </div>
@@ -582,13 +582,13 @@
         html += '<p style="text-align:center;padding:2rem;color:#16a34a;font-weight:600">No past-due loans.</p>';
       } else {
         html += `<div class="table-responsive" style="margin-top:1.5rem">
-          <table class="data-table">
-            <thead><tr><th>Loan #</th><th>Member</th><th>Contact</th><th>Type</th><th style="text-align:right">Outstanding</th><th style="text-align:right">Installment</th><th style="text-align:right">Accrued Interest</th><th>Next Due</th><th style="text-align:right;color:#dc2626">Days Past Due</th><th>Grace</th></tr></thead>
+          <table class="data-table report-fit">
+            <thead><tr><th>Loan</th><th>Member</th><th>Loan type</th><th style="text-align:right">Balance</th><th style="text-align:right">Payment</th><th style="text-align:right">Interest due</th><th>Due date</th><th style="text-align:right">Days late</th><th>Grace period</th></tr></thead>
             <tbody>`;
         loans.forEach(l => {
           const severity = l.days_past_due > 90 ? '#dc2626' : l.days_past_due > 30 ? '#ea580c' : '#ca8a04';
-          const contact = [l.phone, l.email].filter(Boolean).join('<br>');
-          html += `<tr><td class="font-mono">${l.loan_number || '-'}${l.member_number ? '<br><span style="color:var(--text-muted);font-size:.7rem">#' + l.member_number + '</span>' : ''}</td><td>${l.member_name || '-'}</td><td style="font-size:.75rem">${contact || '-'}</td><td>${l.loan_type_code ? l.loan_type_code + ' ' : ''}${l.loan_type}</td><td style="text-align:right">${fmt(l.outstanding_balance)}</td><td style="text-align:right">${fmt(l.monthly_payment)}</td><td style="text-align:right">${fmt(l.accrued_interest)}</td><td>${l.next_payment_date || '-'}</td><td style="text-align:right;font-weight:700;color:${severity}">${l.days_past_due}</td><td>${l.within_grace ? '<span class="badge badge-warning">within ' + (l.grace_period_days || 0) + 'd</span>' : '<span class="badge badge-danger">exceeded</span>'}</td></tr>`;
+          const contact = [l.phone, l.email].filter(Boolean).join(' · ');
+          html += `<tr><td class="font-mono nw">${l.loan_number || '-'}</td><td class="wrap">${l.member_name || '-'}${l.member_number ? ' <span style="color:var(--text-muted)">#' + l.member_number + '</span>' : ''}${contact ? '<div style="color:var(--text-muted);font-size:.7rem">' + contact + '</div>' : ''}</td><td>${l.loan_type_code ? l.loan_type_code + ' ' : ''}${l.loan_type}</td><td class="nw" style="text-align:right">${fmt(l.outstanding_balance)}</td><td class="nw" style="text-align:right">${fmt(l.monthly_payment)}</td><td class="nw" style="text-align:right">${fmt(l.accrued_interest)}</td><td class="nw">${l.next_payment_date || '-'}</td><td style="text-align:right;font-weight:700;color:${severity}">${l.days_past_due}</td><td class="nw">${l.within_grace ? '<span class="badge badge-warning">within ' + (l.grace_period_days || 0) + ' days</span>' : '<span class="badge badge-danger">exceeded</span>'}</td></tr>`;
         });
         html += '</tbody></table></div>';
         html += `<p style="font-size:.75rem;color:var(--text-muted);margin-top:.75rem">A loan is listed once its next due date has passed. Accrued interest is what has built up since the last payment (balance × APR ÷ 365 × days). Each loan's grace period is set on the loan (default 15 days).</p>`;
@@ -674,21 +674,21 @@
         <div class="report-summary-card report-summary-red"><span class="report-summary-label">Total Loans</span><span class="report-summary-value">${fmt((t.reg_loan || 0) + (t.loc || 0) + (t.sp_loan || 0))}</span></div>
       </div>
       <div class="table-responsive" style="margin-top:1.5rem">
-        <table class="data-table data-table-sm" style="font-size:.8rem">
+        <table class="data-table report-fit report-fit-xs">
           <thead><tr>
-            <th>Book</th><th>Member</th><th>Address</th><th>Email</th><th>Date Admitted</th><th>Parish</th>
-            <th ${R}>P_Shares</th><th ${R}>Deposits</th><th ${R}>Shares</th><th ${R}>Reg Loan</th><th ${R}>L.O.C</th><th ${R}>SpLoan</th>
+            <th>Book</th><th>Member</th><th>Address</th><th>Email</th><th>Date<br>admitted</th><th>Parish</th>
+            <th ${R}>Perm.<br>shares</th><th ${R}>Deposits</th><th ${R}>Shares</th><th ${R}>Regular<br>loan</th><th ${R}>Line of<br>credit</th><th ${R}>Special<br>loan</th>
           </tr></thead><tbody>`;
       if (!members.length) {
         html += '<tr><td colspan="12" style="text-align:center;padding:2rem;color:var(--text-muted)">No members found.</td></tr>';
       }
       members.forEach(m => {
         html += `<tr>
-          <td class="font-mono">${esc(m.member_number)}</td>
+          <td class="font-mono nw">${esc(m.member_number)}</td>
           <td>${esc(m.member_name)}</td>
-          <td>${esc(m.address)}</td>
-          <td style="font-size:.75rem">${esc(m.email)}</td>
-          <td>${esc(m.date_admitted)}</td>
+          <td style="min-width:8.5rem">${esc(m.address)}</td>
+          <td class="wrap" style="min-width:8.5rem">${esc(m.email)}</td>
+          <td class="nw">${esc(m.date_admitted)}</td>
           <td>${esc(window.parishName ? window.parishName(m.parish) : m.parish)}</td>
           <td ${R}>${money(m.p_shares)}</td>
           <td ${R}>${money(m.deposits)}</td>

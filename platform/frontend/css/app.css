@@ -3161,6 +3161,29 @@ code {
     margin-top: var(--space-1);
 }
 
+/* Heading, figure and note each sit on their own line */
+.report-summary-label,
+.report-summary-value,
+.report-summary-sub {
+    display: block;
+}
+
+/* Wide report tables: tighter cells so every column fits without sideways scrolling */
+.report-fit { width: 100%; font-size: .78rem; }
+.report-fit th,
+.report-fit td { padding: .45rem .5rem; }
+.report-fit th { letter-spacing: 0; white-space: normal; line-height: 1.2; vertical-align: bottom; }
+.report-fit .nw { white-space: nowrap; }
+.report-fit .wrap { overflow-wrap: anywhere; }
+/* Twelve-column register: tighter again */
+.report-fit.report-fit-xs { font-size: .72rem; }
+.report-fit.report-fit-xs th,
+.report-fit.report-fit-xs td { padding: .4rem .3rem; }
+.report-fit.report-fit-xs th:first-child,
+.report-fit.report-fit-xs td:first-child { padding-left: .6rem; }
+.report-fit.report-fit-xs th:last-child,
+.report-fit.report-fit-xs td:last-child { padding-right: .6rem; }
+
 /* ============================================
    Settings Page
    ============================================ */
