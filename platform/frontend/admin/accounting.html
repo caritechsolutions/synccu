@@ -278,6 +278,7 @@
             <div><h3 style="margin:0">Opening Balances</h3><span style="font-size:.8rem;color:var(--text-muted)">Enter the trial balance at your go-live date. Transactions dated after it post to the ledger automatically; earlier ones are assumed to be included in these figures.</span></div>
             <div style="display:flex;gap:.5rem;align-items:flex-end">
               <div class="form-group" style="margin:0"><label style="font-size:.75rem">Go-live date</label><input type="date" id="openDate" class="form-input"></div>
+              <button class="btn btn-secondary" id="pasteOpeningBtn">Paste Balances</button>
               <button class="btn btn-primary" id="saveOpeningBtn">Save Opening Balances</button>
             </div>
           </div>
@@ -323,6 +324,18 @@
       </div>
       <div id="jmLines"></div>
     </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="journalModal">Cancel</button><button type="submit" class="btn btn-primary" id="jmSaveBtn">Save Journal</button></div></form>
+  </div></div>
+
+  <!-- Paste opening balances modal -->
+  <div class="modal-overlay" id="pasteModal"><div class="modal" style="max-width:620px;width:96%">
+    <div class="modal-header"><h3>Paste Opening Balances</h3><button class="icon-btn modal-close" data-close="pasteModal">&times;</button></div>
+    <div class="modal-body">
+      <p style="font-size:.85rem;color:var(--text-muted);margin-top:0">Paste rows copied from a spreadsheet, or type them. One account per line: <strong>code, debit, credit</strong>. Leave the side that does not apply empty or 0. A heading line and an account name column are ignored.</p>
+      <textarea id="pasteText" class="form-input" rows="14" style="font-family:monospace;font-size:.8rem;width:100%" placeholder="1010, 4817, 0&#10;2010, 0, 483854"></textarea>
+      <label style="display:flex;gap:.4rem;align-items:center;margin-top:.5rem;font-size:.85rem"><input type="checkbox" id="pasteClear" style="width:auto" checked> Clear the grid first</label>
+      <div id="pasteResult" style="margin-top:.5rem;font-size:.85rem"></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="pasteModal">Cancel</button><button type="button" class="btn btn-primary" id="pasteApplyBtn">Fill the Grid</button></div>
   </div></div>
 
   <!-- Journal detail modal -->
@@ -674,6 +687,42 @@
       $('openingBody').querySelectorAll('tr').forEach(tr => { const d = parseFloat(tr.querySelector('.op-d').value) || 0, c = parseFloat(tr.querySelector('.op-c').value) || 0; if (d || c) lines.push({ account_id: tr.dataset.id, debit: d, credit: c }); });
       return lines;
     }
+    // Fill the opening grid from pasted "code, debit, credit" lines. Nothing is saved until Save Opening Balances.
+    function parsePasted(text) {
+      const rows = [], bad = [];
+      const num = v => { const n = parseFloat(String(v || '').replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1')); return isNaN(n) ? 0 : n; };
+      text.split(/\r?\n/).forEach(line => {
+        if (!line.trim()) return;
+        // Tabs from a spreadsheet, otherwise commas or semicolons. Thousands commas only survive inside tab-separated cells.
+        const cells = (line.indexOf('\t') !== -1 ? line.split('\t') : line.split(/[;,]/)).map(c => c.trim().replace(/^"|"$/g, ''));
+        const code = cells[0];
+        if (!/^[A-Za-z0-9.\-]+$/.test(code) || /^(code|account)$/i.test(code)) { if (!/^(code|account)/i.test(code)) bad.push(line.trim()); return; }
+        const nums = cells.slice(1).filter(c => c === '' || /^[\s$(\-]*[\d.,]+\)?$/.test(c));
+        if (nums.length < 1) { bad.push(line.trim()); return; }
+        let d = num(nums[0]), c = num(nums[1]);
+        if (d < 0) { c += -d; d = 0; } if (c < 0) { d += -c; c = 0; }
+        rows.push({ code, debit: d, credit: c });
+      });
+      return { rows, bad };
+    }
+    $('pasteOpeningBtn').addEventListener('click', () => { $('pasteResult').textContent = ''; Acc.openModal('pasteModal'); });
+    $('pasteApplyBtn').addEventListener('click', () => {
+      const { rows, bad } = parsePasted($('pasteText').value);
+      if (!rows.length) { $('pasteResult').innerHTML = '<span style="color:#dc2626">No usable lines found. Each line needs an account code followed by debit and credit.</span>'; return; }
+      const byCode = {};
+      $('openingBody').querySelectorAll('tr').forEach(tr => { byCode[tr.cells[0].textContent.trim()] = tr; });
+      const unknown = rows.filter(r => !byCode[r.code]).map(r => r.code);
+      if (unknown.length || bad.length) {
+        $('pasteResult').innerHTML = '<span style="color:#dc2626">Nothing was filled in.' + (unknown.length ? ' These codes are not in the chart of accounts: ' + esc(unknown.join(', ')) + '.' : '') + (bad.length ? ' These lines could not be read: ' + esc(bad.slice(0, 5).join(' | ')) + '.' : '') + '</span>';
+        return;
+      }
+      if ($('pasteClear').checked) $('openingBody').querySelectorAll('input').forEach(i => { i.value = ''; });
+      rows.forEach(r => { const tr = byCode[r.code]; tr.querySelector('.op-d').value = r.debit || ''; tr.querySelector('.op-c').value = r.credit || ''; });
+      openingTotals();
+      Acc.closeModal('pasteModal');
+      alert(rows.length + ' account(s) filled in. Check the totals, set the go-live date, then click Save Opening Balances.');
+    });
+
     function openingTotals() {
       let td = 0, tc = 0; openingLines().forEach(l => { td += l.debit; tc += l.credit; });
       $('openTd').textContent = money(td); $('openTc').textContent = money(tc);
