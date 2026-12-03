@@ -447,7 +447,7 @@ final class ReportController
              FROM loans l
              LEFT JOIN loan_types lt ON lt.tenant_id = l.tenant_id AND lt.code = l.loan_type_code
              WHERE l.tenant_id = ?
-             GROUP BY code, description, category
+             GROUP BY COALESCE(l.loan_type_code, ''), COALESCE(lt.description, l.loan_type), l.loan_type
              ORDER BY total_remaining DESC",
             [$tenantId],
         );
