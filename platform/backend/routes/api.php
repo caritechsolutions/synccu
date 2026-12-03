@@ -17,6 +17,7 @@ declare(strict_types=1);
  */
 
 use App\Controllers\AccountController;
+use App\Controllers\AccountingController;
 use App\Controllers\AdminController;
 use App\Controllers\AuthController;
 use App\Controllers\CashManagementController;
@@ -485,6 +486,93 @@ $router->group([
     $router->post('/', [LoanTypeController::class, 'store']);
     $router->put('/{id}', [LoanTypeController::class, 'update']);
     $router->delete('/{id}', [LoanTypeController::class, 'destroy']);
+});
+
+// ------------------------------------------------------------------
+// Accounting: general ledger, journals, periods, registers (admin/manager)
+// ------------------------------------------------------------------
+$router->group([
+    'prefix'     => '/api/v1/accounting',
+    'middleware'  => [
+        RateLimitMiddleware::class,
+        AuthMiddleware::class,
+        TenantMiddleware::class,
+        RBACMiddleware::class . ':admin,manager',
+        AuditMiddleware::class,
+    ],
+], function ($router) {
+    $c = AccountingController::class;
+    $router->get('/status', [$c, 'status']);
+    $router->post('/template', [$c, 'loadTemplate']);
+    $router->get('/settings', [$c, 'settings']);
+    $router->put('/settings', [$c, 'settings']);
+    $router->get('/accounts', [$c, 'accounts']);
+    $router->post('/accounts', [$c, 'createAccount']);
+    $router->put('/accounts/{id}', [$c, 'updateAccount']);
+    $router->delete('/accounts/{id}', [$c, 'deleteAccount']);
+    $router->get('/rules', [$c, 'rules']);
+    $router->put('/rules', [$c, 'rules']);
+    $router->get('/opening', [$c, 'opening']);
+    $router->put('/opening', [$c, 'opening']);
+    $router->post('/sync', [$c, 'sync']);
+    $router->get('/locations', [$c, 'locations']);
+
+    $router->get('/journals', [$c, 'journals']);
+    $router->post('/journals', [$c, 'createJournal']);
+    $router->get('/journals/{id}', [$c, 'journal']);
+    $router->post('/journals/{id}/approve', [$c, 'approveJournal']);
+    $router->post('/journals/{id}/reject', [$c, 'rejectJournal']);
+    $router->post('/journals/{id}/reverse', [$c, 'reverseJournal']);
+
+    $router->get('/recurring', [$c, 'recurring']);
+    $router->post('/recurring', [$c, 'saveRecurring']);
+    $router->post('/recurring/run', [$c, 'runRecurring']);
+    $router->put('/recurring/{id}', [$c, 'saveRecurring']);
+    $router->delete('/recurring/{id}', [$c, 'deleteRecurring']);
+
+    $router->post('/periods/close', [$c, 'closePeriod']);
+    $router->post('/periods/reopen', [$c, 'reopenPeriod']);
+    $router->post('/periods/year-end', [$c, 'yearEnd']);
+    $router->post('/periods/appropriate', [$c, 'appropriate']);
+
+    $router->get('/reports/trial-balance', [$c, 'trialBalance']);
+    $router->get('/reports/ledger', [$c, 'ledger']);
+    $router->get('/reports/income-statement', [$c, 'incomeStatement']);
+    $router->get('/reports/balance-sheet', [$c, 'balanceSheet']);
+    $router->get('/reports/regulatory', [$c, 'regulatory']);
+    $router->get('/reports/reconciliation', [$c, 'reconciliation']);
+    $router->get('/reports/export', [$c, 'export']);
+
+    $router->get('/investments', [$c, 'investments']);
+    $router->post('/investments', [$c, 'saveInvestment']);
+    $router->post('/investments/accrue', [$c, 'accrueInvestments']);
+    $router->put('/investments/{id}', [$c, 'saveInvestment']);
+    $router->post('/investments/{id}/income', [$c, 'investmentIncome']);
+    $router->post('/investments/{id}/revalue', [$c, 'revalueInvestment']);
+    $router->post('/investments/{id}/dispose', [$c, 'disposeInvestment']);
+
+    $router->get('/asset-categories', [$c, 'assetCategories']);
+    $router->post('/asset-categories', [$c, 'saveAssetCategory']);
+    $router->put('/asset-categories/{id}', [$c, 'saveAssetCategory']);
+    $router->delete('/asset-categories/{id}', [$c, 'deleteAssetCategory']);
+    $router->get('/fixed-assets', [$c, 'fixedAssets']);
+    $router->post('/fixed-assets', [$c, 'saveFixedAsset']);
+    $router->post('/fixed-assets/depreciate', [$c, 'depreciate']);
+    $router->put('/fixed-assets/{id}', [$c, 'saveFixedAsset']);
+    $router->post('/fixed-assets/{id}/dispose', [$c, 'disposeFixedAsset']);
+
+    $router->get('/suppliers', [$c, 'suppliers']);
+    $router->post('/suppliers', [$c, 'saveSupplier']);
+    $router->put('/suppliers/{id}', [$c, 'saveSupplier']);
+    $router->get('/bills', [$c, 'bills']);
+    $router->post('/bills', [$c, 'createBill']);
+    $router->post('/bills/{id}/pay', [$c, 'payBill']);
+    $router->post('/bills/{id}/void', [$c, 'voidBill']);
+
+    $router->get('/provision', [$c, 'provision']);
+    $router->put('/provision', [$c, 'provision']);
+    $router->post('/provision/post', [$c, 'postProvision']);
+    $router->post('/loan-interest-accrual', [$c, 'loanInterestAccrual']);
 });
 
 // ------------------------------------------------------------------

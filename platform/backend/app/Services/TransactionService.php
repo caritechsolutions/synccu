@@ -246,7 +246,7 @@ final class TransactionService
                 [
                     $txnId, $tenantId, $fromAccountId, $toAccountId, $relatedTxnId,
                     $refNo, 'transfer', 'completed', $amount, $fromBalanceAfter,
-                    $userId, $description ?: "Transfer to {$toAccount['account_number']}", $metaJson, $now,
+                    $userId, $description ?: "Transfer to {$toAccount['account_number']}", json_encode(array_merge($metadata, ['direction' => 'out'])), $now,
                 ],
             );
 
@@ -260,7 +260,7 @@ final class TransactionService
                 [
                     $relatedTxnId, $tenantId, $toAccountId, $fromAccountId, $txnId,
                     $refNo, 'transfer', 'completed', $amount, $toBalanceAfter,
-                    $userId, $description ?: "Transfer from {$fromAccount['account_number']}", $metaJson, $now,
+                    $userId, $description ?: "Transfer from {$fromAccount['account_number']}", json_encode(array_merge($metadata, ['direction' => 'in'])), $now,
                 ],
             );
 

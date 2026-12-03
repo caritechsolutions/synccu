@@ -185,14 +185,20 @@ final class LoanService
         // A historical (backdated) disbursement may skip the fund movement:
         // the cash left the CU long ago and today's vault/bank balances already reflect it.
         $historical = $backdate !== null && ($sourceLocationId === 'none' || $sourceLocationId === null || $sourceLocationId === '');
-        if (!$historical && !$sourceLocationId) {
+        // Crediting a member's own account moves no cash: the loan is funded by
+        // raising the member's deposit balance, so no vault/bank/drawer is debited.
+        $noCash = $method === 'account';
+        if ($noCash) {
+            $sourceLocationId = null;
+        }
+        if (!$historical && !$noCash && !$sourceLocationId) {
             throw new RuntimeException('A funding source (vault/bank) is required for disbursement.', 422);
         }
         if ($backdate !== null && !empty($loan['approved_at']) && $backdate['date'] < substr((string) $loan['approved_at'], 0, 10)) {
             throw new RuntimeException('Disbursement date cannot be before the approval date (' . substr((string) $loan['approved_at'], 0, 10) . ').', 422);
         }
 
-        return $this->db->transaction(function () use ($loanId, $loan, $disbursedBy, $method, $targetAccountId, $sourceLocationId, $options, $backdate, $historical) {
+        return $this->db->transaction(function () use ($loanId, $loan, $disbursedBy, $method, $targetAccountId, $sourceLocationId, $options, $backdate, $historical, $noCash) {
             $now = $backdate['datetime'] ?? date('Y-m-d H:i:s');
             $principal = (float) $loan['principal_amount'];
             $termMonths = (int) $loan['term_months'];
@@ -211,7 +217,7 @@ final class LoanService
             $methodLabel = $methodLabels[$method] ?? $method;
             $description = "{$loan['loan_number']} — {$memberName} via {$methodLabel}";
 
-            if (!$historical) {
+            if (!$historical && !$noCash) {
                 // Validate and debit the funding source location (vault/bank/drawer)
                 $sourceLocation = $this->db->fetchOne(
                     'SELECT * FROM fund_locations WHERE id = ? AND tenant_id = ?',

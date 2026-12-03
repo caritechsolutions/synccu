@@ -408,7 +408,7 @@ final class LoanController
             $backdate = $this->supervisor->resolveBackdate($request->all(), 'disbursement_date');
             if ($backdate !== null) {
                 $data['backdate'] = $backdate;
-            } elseif (empty($data['source_location_id']) || $data['source_location_id'] === 'none') {
+            } elseif ($data['disbursement_method'] !== 'account' && (empty($data['source_location_id']) || $data['source_location_id'] === 'none')) {
                 return Response::error('A funding source (vault/bank/drawer) is required for disbursement.', 422);
             }
             unset($data['disbursement_date']);

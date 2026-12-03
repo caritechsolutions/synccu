@@ -1143,7 +1143,10 @@
       const sourceSelect = document.getElementById('disburseSourceLocation');
       const prev = sourceSelect.value;
       sourceSelect.innerHTML = '<option value="">Select funding source...</option>';
-      const allowed = method === 'cash' ? ['drawer', 'vault'] : (method === 'account' ? ['vault', 'bank_account', 'drawer'] : ['bank_account', 'vault']);
+      const noCash = method === 'account';
+      sourceSelect.required = !noCash;
+      sourceSelect.closest('.form-group').style.display = noCash ? 'none' : '';
+      const allowed = method === 'cash' ? ['drawer', 'vault'] : ['bank_account', 'vault'];
       const locations = (currentLoan.funding_locations || []).filter(loc => allowed.includes(loc.type));
       const typeLabels = { vault: 'Vault', bank_account: 'Bank', drawer: 'Drawer' };
       locations.forEach(loc => {
@@ -1321,17 +1324,18 @@
       if (!currentLoan) return;
       const method = document.getElementById('disburseMethod').value;
       const sourceLocationId = document.getElementById('disburseSourceLocation').value;
-      if (!sourceLocationId) { alert('Please select a funding source (vault, bank, or drawer).'); return; }
-      const body = { disbursement_method: method, source_location_id: sourceLocationId };
+      if (method !== 'account' && !sourceLocationId) { alert('Please select a funding source (vault, bank, or drawer).'); return; }
+      const body = { disbursement_method: method };
+      if (method !== 'account') body.source_location_id = sourceLocationId;
       if (method === 'account') body.target_account_id = document.getElementById('disburseTargetAccount').value;
       if (method === 'check') body.check_number = document.getElementById('disburseCheckNumber').value;
       disburseDateField.attachTo(body, 'disbursement_date');
-      if (sourceLocationId === 'none' && !body.disbursement_date) { alert('"No fund movement" is only available for backdated (historical) disbursements.'); return; }
+      if (method !== 'account' && sourceLocationId === 'none' && !body.disbursement_date) { alert('"No fund movement" is only available for backdated (historical) disbursements.'); return; }
 
       const methodLabels = { account: 'member account', cash: 'cash', check: 'check', wire: 'wire transfer', ach: 'ACH' };
       const sourceName = document.getElementById('disburseSourceLocation').selectedOptions[0]?.textContent || 'selected source';
       const dateNote = body.disbursement_date ? '\nDisbursement dated: ' + body.disbursement_date + ' (schedule and interest start from this date)' : '';
-      if (!confirm('Disburse $' + Number(currentLoan.principal_amount).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' via ' + (methodLabels[method] || method) + '?' + dateNote + '\n\n' + (sourceLocationId === 'none' ? 'No vault/bank balance will change.' : 'Funds will be debited from: ' + sourceName))) return;
+      if (!confirm('Disburse $' + Number(currentLoan.principal_amount).toLocaleString('en-US', { minimumFractionDigits: 2 }) + ' via ' + (methodLabels[method] || method) + '?' + dateNote + '\n\n' + (method === 'account' ? 'The loan is credited to the member account. No cash leaves the credit union.' : sourceLocationId === 'none' ? 'No vault/bank balance will change.' : 'Funds will be debited from: ' + sourceName))) return;
 
       try {
         const resp = await apiFetch('/api/v1/loans/' + currentLoan.id + '/disburse', {
