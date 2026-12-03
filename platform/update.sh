@@ -155,6 +155,12 @@ rsync -a --delete \
 [ -f /tmp/synccu-backend-env.bak ] && mv /tmp/synccu-backend-env.bak "$INSTALL_DIR/platform/backend/.env" && chown root:www-data "$INSTALL_DIR/platform/backend/.env" && chmod 640 "$INSTALL_DIR/platform/backend/.env"
 [ -f /tmp/synccu-api-env.bak ] && mv /tmp/synccu-api-env.bak "$INSTALL_DIR/platform/api/.env" && chown root:www-data "$INSTALL_DIR/platform/api/.env" && chmod 640 "$INSTALL_DIR/platform/api/.env"
 
+# Stamp style and script links with this update's time, so browsers load the
+# new versions straight away instead of using copies cached for up to 30 days.
+ASSET_VERSION=$(date +%s)
+find "$INSTALL_DIR/platform/frontend" -name '*.html' -type f -print0 2>/dev/null | \
+    xargs -0 -r sed -E -i "s#((href|src)=\"[^\":?]*\.(css|js))(\?v=[0-9]+)?\"#\1?v=${ASSET_VERSION}\"#g" || true
+
 # Cleanup download
 rm -rf "$DOWNLOAD_DIR"
 
