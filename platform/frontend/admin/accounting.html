@@ -542,6 +542,7 @@
       $('rTitle').textContent = REPORT_TITLES[t];
       $('rContent').innerHTML = '<p>Loading...</p>';
       try {
+        await loadStatus();
         let html = '';
         if (t === 'trial-balance') {
           const d = await api('/reports/trial-balance?as_of=' + to);
@@ -577,7 +578,15 @@
             d.lines.map(l => '<tr><td style="font-weight:700">' + esc(l.regulatory_code) + '</td><td style="font-size:.8rem">' + l.accounts.map(a => esc(a.code + ' ' + a.name) + ' <span style="color:var(--text-muted)">(' + money(a.amount) + ')</span>').join('<br>') + '</td><td ' + R + ' style="text-align:right;font-weight:600">' + money(l.amount) + '</td></tr>').join('') +
             (d.unmapped.length ? '<tr style="background:var(--bg-secondary)"><td colspan="3" style="font-weight:700;color:#b45309">Accounts with a balance but no return item</td></tr>' + d.unmapped.map(u => '<tr><td>-</td><td>' + esc(u.code + ' ' + u.name) + '</td><td ' + R + '>' + money(u.amount) + '</td></tr>').join('') : '') + '</tbody></table></div>';
         }
+        // Say why a report is empty instead of showing a bare table
+        let why = '';
+        const go = t => '<a href="#" data-go="' + t + '" style="font-weight:600">';
+        if (!status.accounts) why = 'There is no chart of accounts yet. Open ' + go('chart') + 'Chart of Accounts</a> and click Load Standard Template.';
+        else if (!status.live) why = 'The ledger has no figures yet because opening balances have not been entered. Open ' + go('setup') + 'Setup</a>, enter your trial balance in the Opening Balances grid with its date, and save. Reports fill in from that date onward.';
+        else if (to < status.go_live_date) why = 'The date chosen (' + to + ') is before the go-live date (' + status.go_live_date + '). The ledger holds nothing earlier than its opening balances, so pick ' + status.go_live_date + ' or later.';
+        if (why) html = '<div style="margin-bottom:1rem;padding:.75rem 1rem;border:1px solid #f59e0b;background:rgba(245,158,11,.1);border-radius:8px;font-size:.9rem">' + why + '</div>' + html;
         $('rContent').innerHTML = html;
+        $('rContent').querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); document.querySelector('.acc-tab[data-tab="' + a.dataset.go + '"]').click(); }));
         $('rContent').querySelectorAll('[data-je]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); viewJournal(a.dataset.je); }));
         currentReport = t;
       } catch (e) { $('rContent').innerHTML = '<p style="color:#dc2626">' + esc(e.message) + '</p>'; }
