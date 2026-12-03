@@ -292,8 +292,8 @@ window.SupervisorAuth = (function () {
 
       // Hide sidebar nav items the role shouldn't see
       var sidebarHide = {
-        teller: ['accounts.html', 'loans.html', 'reports.html', 'network.html', 'settings.html'],
-        member: ['members.html', 'accounts.html', 'transactions.html', 'loans.html', 'reports.html', 'cash-management.html', 'network.html', 'settings.html'],
+        teller: ['accounts.html', 'loans.html', 'reports.html', 'accounting.html', 'registers.html', 'network.html', 'settings.html'],
+        member: ['members.html', 'accounts.html', 'transactions.html', 'loans.html', 'reports.html', 'accounting.html', 'registers.html', 'cash-management.html', 'network.html', 'settings.html'],
       };
 
       var hidePages = sidebarHide[role];

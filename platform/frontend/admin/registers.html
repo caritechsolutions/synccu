@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SyncCU Admin - General ledger, journals and period close.">
+  <title>Assets &amp; Payables - SyncCU Admin</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="../css/app.css">
+  <script>
+    if (!localStorage.getItem('synccu-token')) { window.location.href = '../index.html'; }
+  </script>
+  <style>
+    .acc-tabs{display:flex;gap:0;border-bottom:2px solid var(--border,#e5e7eb);margin-bottom:1.25rem;flex-wrap:wrap}
+    .acc-tab{padding:.7rem 1.1rem;cursor:pointer;border:none;background:none;font-size:.875rem;font-weight:500;color:var(--text-muted);border-bottom:2px solid transparent;margin-bottom:-2px}
+    .acc-tab.active{color:var(--primary,#2563eb);border-bottom-color:var(--primary,#2563eb)}
+    .acc-panel{display:none}.acc-panel.active{display:block}
+    .acc-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1rem}
+    .acc-card{background:var(--bg-card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:1rem}
+    .acc-card-label{font-size:.75rem;color:var(--text-muted)}.acc-card-value{font-size:1.4rem;font-weight:700;margin-top:.15rem}.acc-card-sub{font-size:.75rem;color:var(--text-muted);margin-top:.15rem}
+    .acc-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem}
+    .acc-rules{display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1.2fr);gap:.4rem .75rem;align-items:center;font-size:.875rem}
+    @media (max-width:700px){.acc-rules{grid-template-columns:1fr}}
+  </style>
+  <style media="print">
+    @page { margin: 12mm; }
+    html, body { background:#fff !important; color:#000 !important; height:auto !important; overflow:visible !important; }
+    .sidebar,.sidebar-overlay,.topbar,.page-header,.acc-tabs,#reportControls,.btn,.modal-overlay { display:none !important; }
+    .main-wrapper,.main-content { margin:0 !important; padding:0 !important; width:100% !important; max-width:none !important; }
+    .acc-panel { display:none !important; } #tab-reports.acc-panel.print-target, .acc-panel.active { display:block !important; }
+    .card { box-shadow:none !important; border:none !important; padding:0 !important; }
+    #printHeader { display:block !important; } #printHeader h2 { margin:0 0 .25rem 0; font-size:15pt; }
+    .table-responsive { overflow:visible !important; max-height:none !important; }
+    table.data-table { width:100% !important; border-collapse:collapse !important; font-size:9pt !important; }
+    table.data-table th, table.data-table td { border:1px solid #bbb !important; padding:2px 5px !important; color:#000 !important; background:#fff !important; }
+    table.data-table thead { display:table-header-group; } table.data-table tr { page-break-inside:avoid; }
+    a { color:#000 !important; text-decoration:none !important; }
+  </style>
+</head>
+<body>
+  <!-- SVG Sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="icon-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="icon-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="icon-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+    <symbol id="icon-credit-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></symbol>
+    <symbol id="icon-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  </svg>
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand"><h2>SyncCU</h2></div>
+    <nav class="sidebar-nav">
+      <a href="dashboard.html" class="nav-item"><svg class="nav-icon"><use href="#icon-dashboard"/></svg><span>Dashboard</span></a>
+      <a href="members.html" class="nav-item"><svg class="nav-icon"><use href="#icon-users"/></svg><span>Members</span></a>
+      <a href="accounts.html" class="nav-item"><svg class="nav-icon"><use href="#icon-wallet"/></svg><span>Accounts</span></a>
+      <a href="transactions.html" class="nav-item"><svg class="nav-icon"><use href="#icon-send"/></svg><span>Transactions</span></a>
+      <a href="loans.html" class="nav-item"><svg class="nav-icon"><use href="#icon-credit-card"/></svg><span>Loans</span></a>
+      <a href="loan-types.html" class="nav-item"><svg class="nav-icon"><use href="#icon-credit-card"/></svg><span>Loan Types</span></a>
+      <a href="reports.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Reports</span></a>
+      <a href="accounting.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Accounting</span></a>
+      <a href="registers.html" class="nav-item active"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Assets &amp; Payables</span></a>
+      <a href="cash-management.html" class="nav-item"><svg class="nav-icon"><use href="#icon-key"/></svg><span>Cash</span></a>
+      <a href="network.html" class="nav-item"><svg class="nav-icon"><use href="#icon-globe"/></svg><span>Network</span></a>
+      <a href="settings.html" class="nav-item"><svg class="nav-icon"><use href="#icon-settings"/></svg><span>Settings</span></a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item" id="logoutBtn"><svg class="nav-icon"><use href="#icon-logout"/></svg><span>Logout</span></a>
+    </div>
+  </aside>
+
+  <div class="main-wrapper">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="hamburger" id="hamburgerBtn" aria-label="Toggle menu"><svg><use href="#icon-menu"/></svg></button>
+        <div class="search-box">
+          <svg class="search-icon"><use href="#icon-search"/></svg>
+          <input type="text" placeholder="Search..." aria-label="Search">
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="topbar-btn theme-toggle" id="themeToggle" aria-label="Toggle theme">
+          <svg class="icon-sun"><use href="#icon-sun"/></svg>
+          <svg class="icon-moon" style="display:none"><use href="#icon-moon"/></svg>
+        </button>
+        <button class="topbar-btn notification-btn" aria-label="Notifications">
+          <svg><use href="#icon-bell"/></svg><span class="badge">3</span>
+        </button>
+        <div class="user-menu" id="userMenu">
+          <button class="user-avatar-btn" id="userAvatarBtn">
+            <div class="avatar">AD</div>
+            <svg class="chevron"><use href="#icon-chevron-down"/></svg>
+          </button>
+          <div class="user-dropdown" id="userDropdown">
+            <div class="dropdown-header"><strong>Admin User</strong><span>admin@synccu.com</span></div>
+            <div class="dropdown-divider"></div>
+            <a href="settings.html" class="dropdown-item"><svg><use href="#icon-settings"/></svg> Settings</a>
+            <a href="#" class="dropdown-item" id="logoutBtn2"><svg><use href="#icon-logout"/></svg> Logout</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+        <main class="main-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Assets &amp; Payables</h1>
+          <p class="page-subtitle">Investments, fixed assets, supplier bills, loan loss provision and month-end accruals. Everything here posts to the ledger.</p>
+        </div>
+        <span id="liveBadge" class="badge badge-muted">Loading...</span>
+      </div>
+
+      <div class="acc-tabs">
+        <button class="acc-tab" data-tab="investments">Investments</button>
+        <button class="acc-tab" data-tab="assets">Fixed Assets</button>
+        <button class="acc-tab" data-tab="payables">Payables</button>
+        <button class="acc-tab" data-tab="provisions">Provisions &amp; Accruals</button>
+      </div>
+
+      <!-- ============ INVESTMENTS ============ -->
+      <div class="acc-panel" id="tab-investments">
+        <div class="acc-cards" id="invCards"></div>
+        <div class="card" style="margin-top:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;flex-wrap:wrap;gap:.5rem">
+            <h3 style="margin:0">Investment Register</h3>
+            <div style="display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap">
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">Accrue income through</label><input type="date" id="invThrough" class="form-input"></div>
+              <button class="btn btn-secondary" id="invAccrueBtn">Accrue Income</button>
+              <button class="btn btn-primary" id="invAddBtn">+ Add Investment</button>
+            </div>
+          </div>
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Investment</th><th>Type</th><th>Ledger account</th><th style="text-align:right">Rate %</th><th>Matures</th><th style="text-align:right">Cost</th><th style="text-align:right">Fair value</th><th style="text-align:right">Accrued income</th><th>Status</th><th style="width:230px"></th></tr></thead><tbody id="invBody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ============ FIXED ASSETS ============ -->
+      <div class="acc-panel" id="tab-assets">
+        <div class="acc-cards" id="faCards"></div>
+        <div class="card" style="margin-top:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;flex-wrap:wrap;gap:.5rem">
+            <h3 style="margin:0">Fixed Asset Register</h3>
+            <div style="display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap">
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">Depreciate through</label><input type="date" id="depThrough" class="form-input"></div>
+              <button class="btn btn-secondary" id="depBtn">Run Depreciation</button>
+              <button class="btn btn-primary" id="faAddBtn">+ Add Asset</button>
+            </div>
+          </div>
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Number</th><th>Asset</th><th>Category</th><th>Acquired</th><th>Method</th><th style="text-align:right">Cost</th><th style="text-align:right">Accum. depreciation</th><th style="text-align:right">Net book value</th><th>Depreciated through</th><th>Status</th><th style="width:130px"></th></tr></thead><tbody id="faBody"></tbody></table></div>
+        </div>
+        <div class="card" style="margin-top:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;flex-wrap:wrap;gap:.5rem">
+            <div><h3 style="margin:0">Asset Categories</h3><span style="font-size:.8rem;color:var(--text-muted)">Each category sets the depreciation method and the three ledger accounts its assets use.</span></div>
+            <button class="btn btn-secondary" id="catAddBtn">+ Add Category</button>
+          </div>
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Category</th><th>Method</th><th>Life / rate</th><th>Asset account</th><th>Accumulated depreciation</th><th>Depreciation expense</th><th style="text-align:right">Assets</th><th style="width:100px"></th></tr></thead><tbody id="catBody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ============ PAYABLES ============ -->
+      <div class="acc-panel" id="tab-payables">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;flex-wrap:wrap;gap:.5rem">
+            <div><h3 style="margin:0">Supplier Bills</h3><span style="font-size:.8rem;color:var(--text-muted)">Record a bill when it arrives (expense and payable), then pay it from a cash location. Open total: <strong id="billOpenTotal">0.00</strong></span></div>
+            <div style="display:flex;gap:.5rem;align-items:flex-end">
+              <select id="billStatus" class="form-select"><option value="">All bills</option><option value="open" selected>Open</option><option value="paid">Paid</option><option value="void">Void</option></select>
+              <button class="btn btn-primary" id="billAddBtn">+ Record Bill</button>
+            </div>
+          </div>
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Bill date</th><th>Supplier</th><th>Bill no.</th><th>Description</th><th>Charged to</th><th>Due</th><th style="text-align:right">Amount</th><th>Status</th><th style="width:130px"></th></tr></thead><tbody id="billBody"></tbody></table></div>
+        </div>
+        <div class="card" style="margin-top:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem">
+            <h3 style="margin:0">Suppliers</h3><button class="btn btn-secondary" id="supAddBtn">+ Add Supplier</button>
+          </div>
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Supplier</th><th>Contact</th><th>Phone</th><th>Email</th><th style="text-align:right">Owed</th><th style="width:80px"></th></tr></thead><tbody id="supBody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ============ PROVISIONS ============ -->
+      <div class="acc-panel" id="tab-provisions">
+        <div class="card" style="padding:1.25rem">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:.5rem">
+            <div><h3 style="margin:0">Loan Loss Provision</h3><span style="font-size:.8rem;color:var(--text-muted)">The allowance required is each loan's balance times the rate for its days in arrears. Posting adjusts the allowance to the required amount.</span></div>
+            <div style="display:flex;gap:.5rem;align-items:flex-end">
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">As at</label><input type="date" id="provDate" class="form-input"></div>
+              <button class="btn btn-secondary" id="provRefreshBtn">Recalculate</button>
+            </div>
+          </div>
+          <div class="table-responsive" style="margin-top:1rem"><table class="data-table data-table-sm"><thead><tr><th>Band</th><th style="width:110px">From days</th><th style="width:110px">To days</th><th style="width:110px">Rate %</th><th style="text-align:right">Loans</th><th style="text-align:right">Balance</th><th style="text-align:right">Required</th><th style="width:32px"></th></tr></thead><tbody id="provBody"></tbody>
+            <tfoot><tr style="font-weight:700"><td colspan="5">Totals</td><td style="text-align:right" id="provBook"></td><td style="text-align:right" id="provRequired"></td><td></td></tr></tfoot></table></div>
+          <div style="display:flex;gap:.5rem;margin-top:.5rem"><button class="btn btn-secondary btn-sm" id="provAddBand">+ Add band</button><button class="btn btn-secondary btn-sm" id="provSaveBands">Save Bands</button></div>
+          <div id="provSummary" style="margin-top:1rem;font-size:.9rem"></div>
+          <button class="btn btn-primary" id="provPostBtn" style="margin-top:.6rem">Post Provision Adjustment</button>
+        </div>
+        <div class="card" style="padding:1.25rem;margin-top:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:.5rem">
+            <div><h3 style="margin:0">Loan Interest Accrual</h3><span style="font-size:.8rem;color:var(--text-muted)">Interest earned on loans but not yet paid at a reporting date. It posts at that date and reverses the next day, so payments still record interest as usual.</span></div>
+            <div style="display:flex;gap:.5rem;align-items:flex-end">
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">As at</label><input type="date" id="liaDate" class="form-input"></div>
+              <button class="btn btn-secondary" id="liaPreviewBtn">Preview</button>
+              <button class="btn btn-primary" id="liaPostBtn">Post Accrual</button>
+            </div>
+          </div>
+          <div id="liaResult" style="margin-top:1rem"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Investment modal -->
+  <div class="modal-overlay" id="invModal"><div class="modal" style="max-width:640px;width:96%">
+    <div class="modal-header"><h3 id="invModalTitle">Add Investment</h3><button class="icon-btn modal-close" data-close="invModal">&times;</button></div>
+    <form id="invForm"><div class="modal-body">
+      <input type="hidden" id="ivId">
+      <div class="form-row"><div class="form-group" style="flex:2"><label>Name</label><input type="text" id="ivName" class="form-input" maxlength="150" required></div>
+        <div class="form-group" style="flex:1"><label>Type</label><select id="ivType" class="form-select"><option value="shares">Shares</option><option value="fund">Fund</option><option value="treasury">Treasury bills/notes</option><option value="deposit">Term deposit</option><option value="bond">Bond</option><option value="other">Other</option></select></div></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Institution</label><input type="text" id="ivInst" class="form-input" maxlength="150"></div>
+        <div class="form-group" style="flex:1"><label>Reference / certificate no.</label><input type="text" id="ivRef" class="form-input" maxlength="100"></div></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Cost</label><input type="number" step="0.01" min="0" id="ivCost" class="form-input"></div>
+        <div class="form-group" style="flex:1"><label>Fair value</label><input type="number" step="0.01" min="0" id="ivFv" class="form-input" placeholder="same as cost"></div>
+        <div class="form-group" style="flex:1"><label>Annual rate %</label><input type="number" step="0.0001" min="0" id="ivRate" class="form-input" placeholder="0 if none"></div></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Acquired</label><input type="date" id="ivAcq" class="form-input"></div>
+        <div class="form-group" style="flex:1"><label>Matures</label><input type="date" id="ivMat" class="form-input"></div>
+        <div class="form-group" style="flex:1"><label>Income accrued through</label><input type="date" id="ivAccThrough" class="form-input"></div></div>
+      <div class="form-group"><label>Investment ledger account</label><select id="ivAsset" class="form-select"></select></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Income account</label><select id="ivIncome" class="form-select"></select></div>
+        <div class="form-group" style="flex:1"><label>Income receivable account</label><select id="ivRecv" class="form-select"></select></div></div>
+      <div id="ivPurchaseWrap" style="border-top:1px solid var(--border);padding-top:.75rem">
+        <label style="display:flex;gap:.4rem;align-items:center"><input type="checkbox" id="ivPost" style="width:auto"> This is a new purchase: pay for it from</label>
+        <select id="ivLoc" class="form-select" style="margin-top:.4rem"></select>
+        <p style="font-size:.75rem;color:var(--text-muted);margin:.4rem 0 0 0">Leave unticked for investments already held at go-live; they are in the opening balances.</p>
+      </div>
+      <div class="form-group" style="margin-top:.75rem"><label>Notes</label><input type="text" id="ivNotes" class="form-input"></div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="invModal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>
+  </div></div>
+
+  <!-- Generic action modal (income, revalue, dispose, pay bill) -->
+  <div class="modal-overlay" id="actModal"><div class="modal" style="max-width:460px">
+    <div class="modal-header"><h3 id="actTitle">Action</h3><button class="icon-btn modal-close" data-close="actModal">&times;</button></div>
+    <form id="actForm"><div class="modal-body">
+      <p id="actIntro" style="font-size:.85rem;color:var(--text-muted);margin-top:0"></p>
+      <div class="form-group"><label>Date</label><input type="date" id="actDate" class="form-input" required></div>
+      <div class="form-group" id="actAmountWrap"><label id="actAmountLabel">Amount</label><input type="number" step="0.01" min="0" id="actAmount" class="form-input"></div>
+      <div class="form-group" id="actLocWrap"><label id="actLocLabel">Cash location</label><select id="actLoc" class="form-select"></select></div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="actModal">Cancel</button><button type="submit" class="btn btn-primary" id="actSubmit">Post</button></div></form>
+  </div></div>
+
+  <!-- Fixed asset modal -->
+  <div class="modal-overlay" id="faModal"><div class="modal" style="max-width:640px;width:96%">
+    <div class="modal-header"><h3 id="faModalTitle">Add Asset</h3><button class="icon-btn modal-close" data-close="faModal">&times;</button></div>
+    <form id="faForm"><div class="modal-body">
+      <input type="hidden" id="faId">
+      <div class="form-row"><div class="form-group" style="flex:2"><label>Asset name</label><input type="text" id="faName" class="form-input" maxlength="150" required></div>
+        <div class="form-group" style="flex:1"><label>Category</label><select id="faCat" class="form-select" required></select></div></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Cost</label><input type="number" step="0.01" min="0.01" id="faCost" class="form-input" required></div>
+        <div class="form-group" style="flex:1"><label>Residual value</label><input type="number" step="0.01" min="0" id="faSalvage" class="form-input" placeholder="0"></div>
+        <div class="form-group" style="flex:1"><label>Acquired</label><input type="date" id="faAcq" class="form-input" required></div></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Method</label><select id="faMethod" class="form-select"><option value="">Category default</option><option value="straight_line">Straight line</option><option value="reducing_balance">Reducing balance</option></select></div>
+        <div class="form-group" style="flex:1"><label>Useful life (months)</label><input type="number" min="1" id="faLife" class="form-input" placeholder="category default"></div>
+        <div class="form-group" style="flex:1"><label>Annual rate %</label><input type="number" step="0.01" min="0" id="faRate" class="form-input" placeholder="category default"></div></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Serial number</label><input type="text" id="faSerial" class="form-input"></div>
+        <div class="form-group" style="flex:1"><label>Where it is kept</label><input type="text" id="faLocation" class="form-input"></div>
+        <div class="form-group" style="flex:1"><label>Bought from</label><input type="text" id="faSupplier" class="form-input"></div></div>
+      <div id="faOpeningWrap" style="border-top:1px solid var(--border);padding-top:.75rem">
+        <div class="form-row"><div class="form-group" style="flex:1"><label>Depreciation already charged</label><input type="number" step="0.01" min="0" id="faAccum" class="form-input" placeholder="0"></div>
+          <div class="form-group" style="flex:1"><label>Depreciated through</label><input type="date" id="faDepThrough" class="form-input"></div></div>
+        <p style="font-size:.75rem;color:var(--text-muted);margin:0 0 .5rem 0">For assets owned before go-live, enter the depreciation already in your opening balances and the date it runs to.</p>
+        <label style="display:flex;gap:.4rem;align-items:center"><input type="checkbox" id="faPost" style="width:auto"> This is a new purchase: pay for it from</label>
+        <select id="faLoc" class="form-select" style="margin-top:.4rem"></select>
+      </div>
+      <div class="form-group" style="margin-top:.75rem"><label>Notes</label><input type="text" id="faNotes" class="form-input"></div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="faModal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>
+  </div></div>
+
+  <!-- Category modal -->
+  <div class="modal-overlay" id="catModal"><div class="modal" style="max-width:560px">
+    <div class="modal-header"><h3 id="catModalTitle">Add Category</h3><button class="icon-btn modal-close" data-close="catModal">&times;</button></div>
+    <form id="catForm"><div class="modal-body">
+      <input type="hidden" id="ctId">
+      <div class="form-group"><label>Name</label><input type="text" id="ctName" class="form-input" maxlength="100" required placeholder="e.g. Computer equipment"></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Method</label><select id="ctMethod" class="form-select"><option value="straight_line">Straight line</option><option value="reducing_balance">Reducing balance</option></select></div>
+        <div class="form-group" style="flex:1"><label>Useful life (months)</label><input type="number" min="1" id="ctLife" class="form-input" value="60"></div>
+        <div class="form-group" style="flex:1"><label>Annual rate %</label><input type="number" step="0.01" min="0" id="ctRate" class="form-input" value="20"></div></div>
+      <p style="font-size:.75rem;color:var(--text-muted);margin:0 0 .5rem 0">Straight line uses the useful life. Reducing balance uses the annual rate.</p>
+      <div class="form-group"><label>Asset account (cost)</label><select id="ctAsset" class="form-select"></select></div>
+      <div class="form-group"><label>Accumulated depreciation account</label><select id="ctAccum" class="form-select"></select></div>
+      <div class="form-group"><label>Depreciation expense account</label><select id="ctExp" class="form-select"></select></div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="catModal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>
+  </div></div>
+
+  <!-- Supplier modal -->
+  <div class="modal-overlay" id="supModal"><div class="modal" style="max-width:460px">
+    <div class="modal-header"><h3 id="supModalTitle">Add Supplier</h3><button class="icon-btn modal-close" data-close="supModal">&times;</button></div>
+    <form id="supForm"><div class="modal-body">
+      <input type="hidden" id="spId">
+      <div class="form-group"><label>Name</label><input type="text" id="spName" class="form-input" maxlength="150" required></div>
+      <div class="form-group"><label>Contact person</label><input type="text" id="spContact" class="form-input"></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Phone</label><input type="text" id="spPhone" class="form-input"></div><div class="form-group" style="flex:1"><label>Email</label><input type="email" id="spEmail" class="form-input"></div></div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="supModal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>
+  </div></div>
+
+  <!-- Bill modal -->
+  <div class="modal-overlay" id="billModal"><div class="modal" style="max-width:560px">
+    <div class="modal-header"><h3>Record Bill</h3><button class="icon-btn modal-close" data-close="billModal">&times;</button></div>
+    <form id="billForm"><div class="modal-body">
+      <div class="form-row"><div class="form-group" style="flex:2"><label>Supplier</label><select id="blSupplier" class="form-select" required></select></div>
+        <div class="form-group" style="flex:1"><label>Bill number</label><input type="text" id="blNumber" class="form-input"></div></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Bill date</label><input type="date" id="blDate" class="form-input" required></div>
+        <div class="form-group" style="flex:1"><label>Due date</label><input type="date" id="blDue" class="form-input"></div>
+        <div class="form-group" style="flex:1"><label>Amount</label><input type="number" step="0.01" min="0.01" id="blAmount" class="form-input" required></div></div>
+      <div class="form-group"><label>Charge to</label><select id="blAccount" class="form-select" required></select></div>
+      <div class="form-group"><label>Description</label><input type="text" id="blDesc" class="form-input" maxlength="240"></div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="billModal">Cancel</button><button type="submit" class="btn btn-primary">Record Bill</button></div></form>
+  </div></div>
+
+  <!-- Preview modal (accrual / depreciation runs) -->
+  <div class="modal-overlay" id="runModal"><div class="modal" style="max-width:760px;width:96%">
+    <div class="modal-header"><h3 id="runTitle">Preview</h3><button class="icon-btn modal-close" data-close="runModal">&times;</button></div>
+    <div class="modal-body" id="runBody"></div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="runModal">Cancel</button><button type="button" class="btn btn-primary" id="runPostBtn">Post to Ledger</button></div>
+  </div></div>
+
+  <script src="../js/admin-common.js"></script>
+  <script src="../js/accounting-common.js"></script>
+  <script>
+    const { api, act, money, esc, today, $ } = Acc;
+    const R = 'style="text-align:right"';
+    let live = false;
+    let investments = [], assets = [], categories = [], suppliers = [];
+    const card = (label, value, sub) => '<div class="acc-card"><div class="acc-card-label">' + label + '</div><div class="acc-card-value">' + value + '</div>' + (sub ? '<div class="acc-card-sub">' + sub + '</div>' : '') + '</div>';
+    const acctLabel = id => { const a = Acc.getAccounts().find(x => x.id === id); return a ? esc(a.code + ' ' + a.name) : '<span style="color:#b45309">not set</span>'; };
+    /* Last completed month end: the usual date for accruals and depreciation */
+    const monthEnd = () => { const d = new Date(); const e = new Date(d.getFullYear(), d.getMonth(), 0); return e.getFullYear() + '-' + String(e.getMonth() + 1).padStart(2, '0') + '-' + String(e.getDate()).padStart(2, '0'); };
+
+    async function base() {
+      const st = await api('/status'); live = !!st.live;
+      const b = $('liveBadge');
+      b.textContent = live ? 'Ledger live since ' + st.go_live_date : 'Ledger not live: registers can be filled in, posting needs opening balances';
+      b.className = 'badge ' + (live ? 'badge-success' : 'badge-warning');
+      await Promise.all([Acc.loadAccounts(), Acc.loadLocations()]);
+    }
+
+    // ---------- generic action modal ----------
+    let actHandler = null;
+    function openAction(o) {
+      $('actTitle').textContent = o.title; $('actIntro').textContent = o.intro || '';
+      $('actDate').value = today(); $('actAmount').value = o.amount != null ? o.amount : '';
+      $('actAmountWrap').style.display = o.amountLabel ? '' : 'none'; $('actAmountLabel').textContent = o.amountLabel || '';
+      $('actLocWrap').style.display = o.locLabel ? '' : 'none'; $('actLocLabel').textContent = o.locLabel || '';
+      $('actLoc').innerHTML = Acc.locationOptions('Select cash location...');
+      $('actSubmit').textContent = o.submit || 'Post';
+      actHandler = o.handler; Acc.openModal('actModal');
+    }
+    $('actForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const r = await act(() => actHandler({ date: $('actDate').value, amount: parseFloat($('actAmount').value) || 0, location_id: $('actLoc').value }));
+      if (r) { Acc.closeModal('actModal'); await Acc.loadLocations(); refresh(); }
+    });
+
+    // ---------- preview / run modal ----------
+    let runHandler = null;
+    function openRun(title, html, canPost, handler) {
+      $('runTitle').textContent = title; $('runBody').innerHTML = html;
+      $('runPostBtn').style.display = canPost ? '' : 'none'; runHandler = handler; Acc.openModal('runModal');
+    }
+    $('runPostBtn').addEventListener('click', async () => { const r = await act(runHandler); if (r) { Acc.closeModal('runModal'); if (r.entry) alert('Posted as ' + r.entry.entry_number + '.'); refresh(); } });
+
+    // ---------- investments ----------
+    async function loadInvestments() {
+      const d = await api('/investments'); investments = d.items || [];
+      $('invCards').innerHTML = card('Cost', money(d.totals.cost)) + card('Fair value', money(d.totals.fair_value), 'unrealised ' + money(d.totals.fair_value - d.totals.cost)) + card('Accrued income', money(d.totals.accrued_income), 'earned, not yet received');
+      if (!$('invThrough').value) $('invThrough').value = monthEnd();
+      $('invBody').innerHTML = investments.length ? investments.map(i => '<tr' + (i.status === 'active' ? '' : ' style="opacity:.55"') + '><td><strong>' + esc(i.name) + '</strong>' + (i.institution ? '<div style="font-size:.72rem;color:var(--text-muted)">' + esc(i.institution) + (i.reference ? ' · ' + esc(i.reference) : '') + '</div>' : '') + '</td><td>' + esc(i.type) + '</td><td style="font-size:.8rem">' + (i.asset_code ? esc(i.asset_code + ' ' + i.asset_name) : '<span style="color:#b45309">not set</span>') + '</td><td ' + R + '>' + (Number(i.annual_rate) ? Number(i.annual_rate) : '-') + '</td><td>' + (i.maturity_date || '-') + '</td><td ' + R + '>' + money(i.cost) + '</td><td ' + R + '>' + money(i.fair_value) + '</td><td ' + R + '>' + money(i.accrued_income) + '</td><td>' + (i.status === 'active' ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Disposed ' + (i.disposed_date || '') + '</span>') + '</td><td style="text-align:right;white-space:nowrap">' +
+        (i.status === 'active' ? '<button class="btn btn-secondary btn-sm" data-a="edit" data-id="' + i.id + '">Edit</button> <button class="btn btn-secondary btn-sm" data-a="income" data-id="' + i.id + '">Income</button> <button class="btn btn-secondary btn-sm" data-a="revalue" data-id="' + i.id + '">Revalue</button> <button class="btn btn-secondary btn-sm" data-a="dispose" data-id="' + i.id + '">Dispose</button>' : '') + '</td></tr>').join('')
+        : '<tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--text-muted)">No investments recorded.</td></tr>';
+      $('invBody').querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+        const i = investments.find(x => x.id === b.dataset.id);
+        if (b.dataset.a === 'edit') openInvestment(i);
+        if (b.dataset.a === 'income') openAction({ title: 'Income received: ' + i.name, intro: 'Dividend or interest received in cash. Accrued income of ' + money(i.accrued_income) + ' is cleared first.', amountLabel: 'Amount received', locLabel: 'Received into', handler: v => api('/investments/' + i.id + '/income', 'POST', v) });
+        if (b.dataset.a === 'revalue') openAction({ title: 'Revalue: ' + i.name, intro: 'Current fair value is ' + money(i.fair_value) + '. The change goes to the fair value reserve.', amountLabel: 'New fair value', amount: i.fair_value, handler: v => api('/investments/' + i.id + '/revalue', 'POST', { date: v.date, fair_value: v.amount }) });
+        if (b.dataset.a === 'dispose') openAction({ title: 'Dispose: ' + i.name, intro: 'Carrying value is ' + money(i.fair_value) + '. Any difference from the proceeds is a gain or loss.', amountLabel: 'Proceeds received', amount: i.fair_value, locLabel: 'Received into', submit: 'Dispose', handler: v => api('/investments/' + i.id + '/dispose', 'POST', { date: v.date, proceeds: v.amount, location_id: v.location_id }) });
+      }));
+    }
+    function openInvestment(i) {
+      $('invModalTitle').textContent = i ? 'Edit Investment' : 'Add Investment';
+      $('ivId').value = i ? i.id : ''; $('ivName').value = i ? i.name : ''; $('ivType').value = i ? i.type : 'shares'; $('ivInst').value = i ? (i.institution || '') : ''; $('ivRef').value = i ? (i.reference || '') : '';
+      $('ivCost').value = i ? i.cost : ''; $('ivFv').value = i ? i.fair_value : ''; $('ivRate').value = i ? Number(i.annual_rate) || '' : '';
+      $('ivCost').disabled = !!i; $('ivFv').disabled = !!i;
+      $('ivAcq').value = i ? (i.acquired_date || '') : ''; $('ivMat').value = i ? (i.maturity_date || '') : ''; $('ivAccThrough').value = i ? (i.last_accrued_through || '') : '';
+      $('ivAsset').innerHTML = Acc.accountOptions(i ? i.asset_account_id : '', ['asset']);
+      $('ivIncome').innerHTML = Acc.accountOptions(i ? i.income_account_id : '', ['income'], 'Default from posting map');
+      $('ivRecv').innerHTML = Acc.accountOptions(i ? i.receivable_account_id : '', ['asset'], 'Default from posting map');
+      $('ivPurchaseWrap').style.display = i ? 'none' : ''; $('ivPost').checked = false; $('ivLoc').innerHTML = Acc.locationOptions('Select cash location...');
+      $('ivNotes').value = i ? (i.notes || '') : '';
+      Acc.openModal('invModal');
+    }
+    $('invAddBtn').addEventListener('click', () => openInvestment(null));
+    $('invForm').addEventListener('submit', async e => {
+      e.preventDefault(); const id = $('ivId').value;
+      const body = { name: $('ivName').value.trim(), type: $('ivType').value, institution: $('ivInst').value.trim() || null, reference: $('ivRef').value.trim() || null, cost: $('ivCost').value, fair_value: $('ivFv').value, annual_rate: $('ivRate').value || 0,
+        acquired_date: $('ivAcq').value, maturity_date: $('ivMat').value, last_accrued_through: $('ivAccThrough').value, asset_account_id: $('ivAsset').value, income_account_id: $('ivIncome').value, receivable_account_id: $('ivRecv').value, notes: $('ivNotes').value.trim() || null };
+      if (!id && $('ivPost').checked) { if (!$('ivLoc').value) { alert('Choose where the purchase was paid from.'); return; } body.post_purchase = true; body.location_id = $('ivLoc').value; }
+      if (await act(() => api(id ? '/investments/' + id : '/investments', id ? 'PUT' : 'POST', body))) { Acc.closeModal('invModal'); await Acc.loadLocations(); loadInvestments(); }
+    });
+    $('invAccrueBtn').addEventListener('click', async () => {
+      const through = $('invThrough').value; const p = await act(() => api('/investments/accrue', 'POST', { through, post: false })); if (!p) return;
+      const html = p.rows.length ? '<p style="font-size:.85rem">Income earned through ' + p.through + ' at each investment\'s annual rate on cost.</p><table class="data-table data-table-sm"><thead><tr><th>Investment</th><th>From</th><th ' + R + '>Days</th><th ' + R + '>Amount</th></tr></thead><tbody>' + p.rows.map(r => '<tr><td>' + esc(r.name) + (r.ok ? '' : ' <span style="color:#b45309">(no income or receivable account)</span>') + '</td><td>' + r.from + '</td><td ' + R + '>' + r.days + '</td><td ' + R + '>' + money(r.amount) + '</td></tr>').join('') + '</tbody><tfoot><tr style="font-weight:700"><td colspan="3">Total to post</td><td ' + R + '>' + money(p.total) + '</td></tr></tfoot></table>' : '<p>Nothing to accrue through ' + p.through + '. Only active investments with an annual rate accrue income.</p>';
+      openRun('Investment Income Accrual', html, p.total > 0, () => api('/investments/accrue', 'POST', { through, post: true }));
+    });
+
+    // ---------- fixed assets ----------
+    const METHOD = { straight_line: 'Straight line', reducing_balance: 'Reducing balance' };
+    async function loadAssets() {
+      const [d, c] = await Promise.all([api('/fixed-assets'), api('/asset-categories')]);
+      assets = d.items || []; categories = c.items || [];
+      $('faCards').innerHTML = card('Cost', money(d.totals.cost)) + card('Accumulated depreciation', money(d.totals.accumulated)) + card('Net book value', money(d.totals.nbv));
+      if (!$('depThrough').value) $('depThrough').value = monthEnd();
+      const badge = { active: 'badge-success', fully_depreciated: 'badge-muted', disposed: 'badge-muted' };
+      $('faBody').innerHTML = assets.length ? assets.map(a => '<tr' + (a.status === 'disposed' ? ' style="opacity:.55"' : '') + '><td class="font-mono">' + esc(a.asset_number) + '</td><td><strong>' + esc(a.name) + '</strong>' + (a.serial_number || a.location ? '<div style="font-size:.72rem;color:var(--text-muted)">' + esc([a.serial_number, a.location].filter(Boolean).join(' · ')) + '</div>' : '') + '</td><td>' + esc(a.category_name || '') + '</td><td>' + a.acquired_date + '</td><td style="font-size:.8rem">' + METHOD[a.method] + (a.method === 'straight_line' ? ', ' + a.useful_life_months + ' mo' : ', ' + Number(a.annual_rate) + '%') + '</td><td ' + R + '>' + money(a.cost) + '</td><td ' + R + '>' + money(a.accumulated_depreciation) + '</td><td ' + R + '>' + money(a.net_book_value) + '</td><td>' + (a.last_depreciated_through || '-') + '</td><td><span class="badge ' + badge[a.status] + '">' + a.status.replace(/_/g, ' ') + '</span></td><td style="text-align:right;white-space:nowrap">' + (a.status === 'disposed' ? '' : '<button class="btn btn-secondary btn-sm" data-a="edit" data-id="' + a.id + '">Edit</button> <button class="btn btn-secondary btn-sm" data-a="dispose" data-id="' + a.id + '">Dispose</button>') + '</td></tr>').join('')
+        : '<tr><td colspan="11" style="text-align:center;padding:2rem;color:var(--text-muted)">No fixed assets recorded. Add a category first, then the assets.</td></tr>';
+      $('faBody').querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
+        const a = assets.find(x => x.id === b.dataset.id);
+        if (b.dataset.a === 'edit') openAsset(a);
+        else openAction({ title: 'Dispose: ' + a.name, intro: 'Net book value is ' + money(a.net_book_value) + '. Enter 0 proceeds for a write-off. Run depreciation up to the disposal month first.', amountLabel: 'Proceeds received', amount: 0, locLabel: 'Received into (if any proceeds)', submit: 'Dispose', handler: v => api('/fixed-assets/' + a.id + '/dispose', 'POST', { date: v.date, proceeds: v.amount, location_id: v.location_id || null }) });
+      }));
+      $('catBody').innerHTML = categories.length ? categories.map(c => '<tr><td><strong>' + esc(c.name) + '</strong></td><td>' + METHOD[c.method] + '</td><td>' + (c.method === 'straight_line' ? c.useful_life_months + ' months' : Number(c.annual_rate) + '% a year') + '</td><td style="font-size:.8rem">' + acctLabel(c.asset_account_id) + '</td><td style="font-size:.8rem">' + acctLabel(c.accum_account_id) + '</td><td style="font-size:.8rem">' + acctLabel(c.expense_account_id) + '</td><td ' + R + '>' + c.asset_count + '</td><td style="text-align:right"><button class="btn btn-secondary btn-sm" data-cedit="' + c.id + '">Edit</button> ' + (Number(c.asset_count) ? '' : '<button class="icon-btn" data-cdel="' + c.id + '" style="color:var(--danger)">&times;</button>') + '</td></tr>').join('')
+        : '<tr><td colspan="8" style="text-align:center;padding:1rem;color:var(--text-muted)">No categories yet.</td></tr>';
+      $('catBody').querySelectorAll('[data-cedit]').forEach(b => b.addEventListener('click', () => openCategory(categories.find(x => x.id === b.dataset.cedit))));
+      $('catBody').querySelectorAll('[data-cdel]').forEach(b => b.addEventListener('click', async () => { if (confirm('Delete this category?') && await act(() => api('/asset-categories/' + b.dataset.cdel, 'DELETE'))) loadAssets(); }));
+    }
+    function openAsset(a) {
+      if (!categories.length) { alert('Add an asset category first.'); return; }
+      $('faModalTitle').textContent = a ? 'Edit Asset ' + a.asset_number : 'Add Asset';
+      $('faId').value = a ? a.id : ''; $('faName').value = a ? a.name : '';
+      $('faCat').innerHTML = '<option value="">Select...</option>' + categories.map(c => '<option value="' + c.id + '"' + (a && a.category_id === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('');
+      $('faCost').value = a ? a.cost : ''; $('faSalvage').value = a ? Number(a.salvage_value) || '' : ''; $('faAcq').value = a ? a.acquired_date : today();
+      $('faMethod').value = a ? a.method : ''; $('faLife').value = a ? a.useful_life_months : ''; $('faRate').value = a ? Number(a.annual_rate) : '';
+      $('faSerial').value = a ? (a.serial_number || '') : ''; $('faLocation').value = a ? (a.location || '') : ''; $('faSupplier').value = a ? (a.supplier || '') : ''; $('faNotes').value = a ? (a.notes || '') : '';
+      $('faOpeningWrap').style.display = a ? 'none' : ''; $('faAccum').value = ''; $('faDepThrough').value = ''; $('faPost').checked = false; $('faLoc').innerHTML = Acc.locationOptions('Select cash location...');
+      Acc.openModal('faModal');
+    }
+    $('faAddBtn').addEventListener('click', () => openAsset(null));
+    $('faForm').addEventListener('submit', async e => {
+      e.preventDefault(); const id = $('faId').value;
+      const body = { name: $('faName').value.trim(), category_id: $('faCat').value, cost: $('faCost').value, salvage_value: $('faSalvage').value || 0, acquired_date: $('faAcq').value, method: $('faMethod').value, useful_life_months: $('faLife').value, annual_rate: $('faRate').value,
+        serial_number: $('faSerial').value.trim() || null, location: $('faLocation').value.trim() || null, supplier: $('faSupplier').value.trim() || null, notes: $('faNotes').value.trim() || null };
+      if (!id) { body.accumulated_depreciation = $('faAccum').value || 0; body.last_depreciated_through = $('faDepThrough').value;
+        if ($('faPost').checked) { if (!$('faLoc').value) { alert('Choose where the purchase was paid from.'); return; } body.post_purchase = true; body.location_id = $('faLoc').value; } }
+      if (await act(() => api(id ? '/fixed-assets/' + id : '/fixed-assets', id ? 'PUT' : 'POST', body))) { Acc.closeModal('faModal'); await Acc.loadLocations(); loadAssets(); }
+    });
+    function openCategory(c) {
+      $('catModalTitle').textContent = c ? 'Edit Category' : 'Add Category';
+      $('ctId').value = c ? c.id : ''; $('ctName').value = c ? c.name : ''; $('ctMethod').value = c ? c.method : 'straight_line'; $('ctLife').value = c ? c.useful_life_months : 60; $('ctRate').value = c ? Number(c.annual_rate) : 20;
+      $('ctAsset').innerHTML = Acc.accountOptions(c ? c.asset_account_id : '', ['asset']);
+      $('ctAccum').innerHTML = Acc.accountOptions(c ? c.accum_account_id : '', ['asset']);
+      $('ctExp').innerHTML = Acc.accountOptions(c ? c.expense_account_id : '', ['expense']);
+      Acc.openModal('catModal');
+    }
+    $('catAddBtn').addEventListener('click', () => openCategory(null));
+    $('catForm').addEventListener('submit', async e => {
+      e.preventDefault(); const id = $('ctId').value;
+      const body = { name: $('ctName').value.trim(), method: $('ctMethod').value, useful_life_months: $('ctLife').value, annual_rate: $('ctRate').value, asset_account_id: $('ctAsset').value, accum_account_id: $('ctAccum').value, expense_account_id: $('ctExp').value };
+      if (await act(() => api(id ? '/asset-categories/' + id : '/asset-categories', id ? 'PUT' : 'POST', body))) { Acc.closeModal('catModal'); loadAssets(); }
+    });
+    $('depBtn').addEventListener('click', async () => {
+      const through = $('depThrough').value; const p = await act(() => api('/fixed-assets/depreciate', 'POST', { through, post: false })); if (!p) return;
+      const html = (p.rows.length ? '<p style="font-size:.85rem">Depreciation for whole months up to ' + p.through + '.</p><table class="data-table data-table-sm"><thead><tr><th>Number</th><th>Asset</th><th>Category</th><th ' + R + '>Months</th><th ' + R + '>Charge</th></tr></thead><tbody>' + p.rows.map(r => '<tr><td class="font-mono">' + esc(r.asset_number) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.category || '') + '</td><td ' + R + '>' + r.months + '</td><td ' + R + '>' + money(r.amount) + '</td></tr>').join('') + '</tbody><tfoot><tr style="font-weight:700"><td colspan="4">Total to post</td><td ' + R + '>' + money(p.total) + '</td></tr></tfoot></table>' : '<p>Nothing to depreciate through ' + p.through + '.</p>') +
+        (p.problems.length ? '<p style="color:#b45309;font-size:.85rem">Not included: ' + p.problems.map(esc).join('; ') + '</p>' : '');
+      openRun('Depreciation Run', html, p.total > 0, () => api('/fixed-assets/depreciate', 'POST', { through, post: true }));
+    });
+
+    // ---------- payables ----------
+    async function loadPayables() {
+      const st = $('billStatus').value;
+      const [b, s] = await Promise.all([api('/bills' + (st ? '?status=' + st : '')), api('/suppliers')]);
+      suppliers = s.items || []; const bills = b.items || [];
+      $('billOpenTotal').textContent = money(suppliers.reduce((t, x) => t + Number(x.open_balance), 0));
+      const badge = { open: 'badge-warning', paid: 'badge-success', void: 'badge-muted' };
+      $('billBody').innerHTML = bills.length ? bills.map(x => '<tr><td>' + x.bill_date + '</td><td>' + esc(x.supplier_name) + '</td><td>' + esc(x.bill_number || '') + '</td><td>' + esc(x.description || '') + '</td><td style="font-size:.8rem">' + esc((x.expense_code || '') + ' ' + (x.expense_name || '')) + '</td><td>' + (x.due_date || '-') + '</td><td ' + R + '>' + money(x.amount) + '</td><td><span class="badge ' + badge[x.status] + '">' + x.status + (x.paid_date ? ' ' + x.paid_date : '') + '</span></td><td style="text-align:right;white-space:nowrap">' + (x.status === 'open' ? '<button class="btn btn-primary btn-sm" data-pay="' + x.id + '">Pay</button> <button class="btn btn-secondary btn-sm" data-void="' + x.id + '">Void</button>' : '') + '</td></tr>').join('')
+        : '<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--text-muted)">No bills.</td></tr>';
+      $('billBody').querySelectorAll('[data-pay]').forEach(btn => btn.addEventListener('click', () => { const x = bills.find(y => y.id === btn.dataset.pay); openAction({ title: 'Pay bill: ' + x.supplier_name, intro: 'Pays the full amount of ' + money(x.amount) + '.', locLabel: 'Paid from', submit: 'Pay Bill', handler: v => { if (!v.location_id) throw new Error('Choose where the bill is paid from.'); return api('/bills/' + x.id + '/pay', 'POST', { date: v.date, location_id: v.location_id }); } }); }));
+      $('billBody').querySelectorAll('[data-void]').forEach(btn => btn.addEventListener('click', async () => { if (confirm('Void this bill? Its journal is reversed.') && await act(() => api('/bills/' + btn.dataset.void + '/void', 'POST'))) loadPayables(); }));
+      $('supBody').innerHTML = suppliers.length ? suppliers.map(x => '<tr><td><strong>' + esc(x.name) + '</strong></td><td>' + esc(x.contact || '') + '</td><td>' + esc(x.phone || '') + '</td><td>' + esc(x.email || '') + '</td><td ' + R + '>' + money(x.open_balance) + '</td><td style="text-align:right"><button class="btn btn-secondary btn-sm" data-sedit="' + x.id + '">Edit</button></td></tr>').join('')
+        : '<tr><td colspan="6" style="text-align:center;padding:1rem;color:var(--text-muted)">No suppliers yet.</td></tr>';
+      $('supBody').querySelectorAll('[data-sedit]').forEach(btn => btn.addEventListener('click', () => openSupplier(suppliers.find(y => y.id === btn.dataset.sedit))));
+    }
+    $('billStatus').addEventListener('change', loadPayables);
+    function openSupplier(s) {
+      $('supModalTitle').textContent = s ? 'Edit Supplier' : 'Add Supplier';
+      $('spId').value = s ? s.id : ''; $('spName').value = s ? s.name : ''; $('spContact').value = s ? (s.contact || '') : ''; $('spPhone').value = s ? (s.phone || '') : ''; $('spEmail').value = s ? (s.email || '') : '';
+      Acc.openModal('supModal');
+    }
+    $('supAddBtn').addEventListener('click', () => openSupplier(null));
+    $('supForm').addEventListener('submit', async e => {
+      e.preventDefault(); const id = $('spId').value;
+      const body = { name: $('spName').value.trim(), contact: $('spContact').value.trim() || null, phone: $('spPhone').value.trim() || null, email: $('spEmail').value.trim() || null };
+      if (await act(() => api(id ? '/suppliers/' + id : '/suppliers', id ? 'PUT' : 'POST', body))) { Acc.closeModal('supModal'); loadPayables(); }
+    });
+    $('billAddBtn').addEventListener('click', () => {
+      if (!suppliers.length) { alert('Add a supplier first.'); return; }
+      $('blSupplier').innerHTML = '<option value="">Select...</option>' + suppliers.map(s => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join('');
+      $('blAccount').innerHTML = Acc.accountOptions('', ['expense', 'asset'], 'Select expense or asset account...');
+      $('blNumber').value = ''; $('blDate').value = today(); $('blDue').value = ''; $('blAmount').value = ''; $('blDesc').value = '';
+      Acc.openModal('billModal');
+    });
+    $('billForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const body = { supplier_id: $('blSupplier').value, bill_number: $('blNumber').value.trim(), bill_date: $('blDate').value, due_date: $('blDue').value, amount: $('blAmount').value, expense_account_id: $('blAccount').value, description: $('blDesc').value.trim() };
+      if (await act(() => api('/bills', 'POST', body))) { Acc.closeModal('billModal'); loadPayables(); }
+    });
+
+    // ---------- provisions ----------
+    let bands = [];
+    function renderBands(review) {
+      $('provBody').innerHTML = bands.map((b, i) => '<tr data-i="' + i + '"><td><input type="text" class="form-input pb-label" value="' + esc(b.label) + '"></td><td><input type="number" class="form-input pb-min" value="' + (b.min == null ? '' : b.min) + '" placeholder="any"></td><td><input type="number" class="form-input pb-max" value="' + (b.max == null ? '' : b.max) + '" placeholder="no limit"></td><td><input type="number" step="0.01" min="0" max="100" class="form-input pb-rate" value="' + b.rate + '"></td><td ' + R + '>' + (b.count == null ? '' : b.count) + '</td><td ' + R + '>' + (b.balance == null ? '' : money(b.balance)) + '</td><td ' + R + '>' + (b.required == null ? '' : money(b.required)) + '</td><td><button class="icon-btn pb-del" style="color:var(--danger)">&times;</button></td></tr>').join('');
+      $('provBody').querySelectorAll('.pb-del').forEach(btn => btn.addEventListener('click', () => { readBands(); bands.splice(+btn.closest('tr').dataset.i, 1); renderBands(); }));
+      if (review) {
+        $('provBook').textContent = money(review.loan_book); $('provRequired').textContent = money(review.required);
+        const adj = review.adjustment;
+        $('provSummary').innerHTML = review.mapped
+          ? 'Allowance in the ledger at ' + review.as_of + ': <strong>' + money(review.current_allowance) + '</strong>. Required: <strong>' + money(review.required) + '</strong>. ' + (Math.abs(adj) < 0.005 ? '<span style="color:#059669">No adjustment needed.</span>' : 'Adjustment: <strong style="color:' + (adj > 0 ? '#dc2626' : '#059669') + '">' + (adj > 0 ? 'increase of ' : 'release of ') + money(Math.abs(adj)) + '</strong>.')
+          : '<span style="color:#b45309">The loan loss allowance account is not set in the posting map (Accounting, Setup).</span>';
+        $('provPostBtn').disabled = !review.mapped || Math.abs(adj) < 0.005;
+      }
+    }
+    function readBands() {
+      bands = Array.from($('provBody').querySelectorAll('tr')).map(tr => ({ label: tr.querySelector('.pb-label').value.trim(), min: tr.querySelector('.pb-min').value === '' ? null : parseInt(tr.querySelector('.pb-min').value, 10), max: tr.querySelector('.pb-max').value === '' ? null : parseInt(tr.querySelector('.pb-max').value, 10), rate: parseFloat(tr.querySelector('.pb-rate').value) || 0 }));
+      return bands;
+    }
+    async function loadProvision() {
+      if (!$('provDate').value) $('provDate').value = today();
+      if (!$('liaDate').value) $('liaDate').value = monthEnd();
+      const d = await api('/provision?as_of=' + $('provDate').value);
+      bands = d.bands; renderBands(d);
+    }
+    $('provRefreshBtn').addEventListener('click', () => act(loadProvision));
+    $('provAddBand').addEventListener('click', () => { readBands(); bands.push({ label: '', min: null, max: null, rate: 0 }); renderBands(); });
+    $('provSaveBands').addEventListener('click', async () => {
+      const d = await act(() => api('/provision?as_of=' + $('provDate').value, 'PUT', { rates: readBands() }), 'Bands saved.');
+      if (d) { bands = d.bands; renderBands(d); }
+    });
+    $('provPostBtn').addEventListener('click', async () => {
+      if (!confirm('Post the provision adjustment at ' + $('provDate').value + '?')) return;
+      const r = await act(() => api('/provision/post?as_of=' + $('provDate').value, 'POST', { as_of: $('provDate').value }));
+      if (r) { alert('Posted as ' + r.entry.entry_number + '.'); loadProvision(); }
+    });
+    async function runLia(post) {
+      const as_of = $('liaDate').value;
+      if (post && !confirm('Post the loan interest accrual at ' + as_of + '? It reverses automatically the next day.')) return;
+      const d = await act(() => api('/loan-interest-accrual', 'POST', { as_of, post })); if (!d) return;
+      $('liaResult').innerHTML = (d.entry ? '<p style="color:#059669;font-weight:600">Posted as ' + esc(d.entry.entry_number) + ', reversed by ' + esc(d.reversal.entry_number) + '.</p>' : '') +
+        '<p style="font-size:.9rem">Interest accrued on ' + d.rows.length + ' loan(s) at ' + d.as_of + ': <strong>' + money(d.total) + '</strong></p>' +
+        (d.rows.length ? '<div class="table-responsive" style="max-height:320px;overflow:auto"><table class="data-table data-table-sm"><thead><tr><th>Loan</th><th>Interest paid to</th><th ' + R + '>Days</th><th ' + R + '>Accrued</th></tr></thead><tbody>' + d.rows.map(r => '<tr><td class="font-mono">' + esc(r.loan_number) + '</td><td>' + r.since + '</td><td ' + R + '>' + r.days + '</td><td ' + R + '>' + money(r.amount) + '</td></tr>').join('') + '</tbody></table></div>' : '');
+    }
+    $('liaPreviewBtn').addEventListener('click', () => runLia(false));
+    $('liaPostBtn').addEventListener('click', () => runLia(true));
+
+    // ---------- tabs ----------
+    let currentTab = 'investments';
+    function refresh() { show(currentTab); }
+    async function show(t) {
+      currentTab = t;
+      try {
+        if (t === 'investments') await loadInvestments();
+        else if (t === 'assets') await loadAssets();
+        else if (t === 'payables') await loadPayables();
+        else if (t === 'provisions') await loadProvision();
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+    (async function init() { try { await base(); } catch (e) { alert('Error: ' + e.message); } Acc.tabs(show); })();
+  </script>
+</body>
+</html>

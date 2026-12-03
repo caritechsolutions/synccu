@@ -608,6 +608,7 @@ final class TransactionController
             'category'    => 'required|string',
             'amount'      => 'required|numeric|positive',
             'description' => 'nullable|string|max:500',
+            'location_id' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -620,6 +621,7 @@ final class TransactionController
                 (float) $request->input('amount'),
                 $request->input('description', ''),
                 $request->getAttribute('user_id'),
+                $request->input('location_id') ?: null,
             );
 
             return Response::created($txn, 'Expense recorded');

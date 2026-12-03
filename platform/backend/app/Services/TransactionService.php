@@ -409,9 +409,23 @@ final class TransactionService
         float $amount,
         string $description = '',
         ?string $userId = null,
+        ?string $locationId = null,
     ): array {
         if ($amount <= 0) {
             throw new RuntimeException('Expense amount must be positive.', 422);
+        }
+
+        // Paid from a cash location (vault, drawer or bank): check funds up front
+        $location = null;
+        if ($locationId) {
+            (new CashManagementService())->ensureSchema();
+            $location = $this->db->fetchOne('SELECT id, name, balance FROM fund_locations WHERE id = ? AND tenant_id = ?', [$locationId, $this->db->getTenantId()]);
+            if (!$location) {
+                throw new RuntimeException('Fund location not found.', 404);
+            }
+            if ((float) $location['balance'] < $amount) {
+                throw new RuntimeException('Insufficient funds in ' . $location['name'] . '.', 422);
+            }
         }
 
         $validCategories = [
@@ -432,7 +446,17 @@ final class TransactionService
         $now      = date('Y-m-d H:i:s');
         $tenantId = $this->db->getTenantId();
 
-        $metadata = json_encode(['category' => $category]);
+        $metadata = json_encode(array_filter(['category' => $category, 'location_id' => $locationId]));
+
+        if ($location) {
+            $this->db->query('UPDATE fund_locations SET balance = balance - ? WHERE id = ?', [$amount, $locationId]);
+            $this->db->query(
+                "INSERT INTO cash_movements (id, tenant_id, type, from_location_id, amount, transaction_id, performed_by, reference_number, description)
+                 VALUES (?, ?, 'expense', ?, ?, ?, ?, ?, ?)",
+                [$this->generateUuid(), $tenantId, $locationId, $amount, $txnId, $userId ?? '', 'EXP-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4))),
+                 mb_substr($description ?: ucfirst(str_replace('_', ' ', $category)) . ' expense', 0, 480)],
+            );
+        }
 
         $this->db->query(
             'INSERT INTO transactions

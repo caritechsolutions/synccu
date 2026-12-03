@@ -212,6 +212,13 @@ BEGIN
                    AND COLUMN_NAME = 'maturity_date') THEN
     ALTER TABLE `accounts` ADD COLUMN `maturity_date` DATE DEFAULT NULL;
   END IF;
+
+  -- Used by the login lockout; missing from installs created from the base schema
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
+                   AND COLUMN_NAME = 'last_failed_login_at') THEN
+    ALTER TABLE `users` ADD COLUMN `last_failed_login_at` DATETIME DEFAULT NULL;
+  END IF;
 END//
 
 DELIMITER ;

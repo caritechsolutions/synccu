@@ -352,7 +352,10 @@ final class ReportController
             ['name' => 'Member Savings Deposits',  'balance' => round($get('savings'), 2),  'note' => $cnt('savings') . ' account(s)'],
             ['name' => 'Member Checking Deposits', 'balance' => round($get('checking'), 2), 'note' => $cnt('checking') . ' account(s)'],
         ];
-        $totalLiabilities = round($get('savings') + $get('checking'), 2);
+        if ($cnt('term_deposit') > 0) {
+            $liabilities[] = ['name' => 'Member Term Deposits', 'balance' => round($get('term_deposit'), 2), 'note' => $cnt('term_deposit') . ' account(s)'];
+        }
+        $totalLiabilities = round($get('savings') + $get('checking') + $get('term_deposit'), 2);
 
         // --- Equity: member shares + retained earnings ---
         $loanPayments = $this->db->fetchAll(
@@ -683,7 +686,7 @@ final class ReportController
                        {$col('address_line_1')}, {$col('address_line_2')}, {$col('city')}, {$col('state', 'parish')},
                        DATE(u.created_at) AS date_admitted,
                        COALESCE((SELECT SUM(a.balance) FROM accounts a WHERE {$openAcct} AND a.account_type = 'permanent_shares'), 0) AS p_shares,
-                       COALESCE((SELECT SUM(a.balance) FROM accounts a WHERE {$openAcct} AND a.account_type IN ('savings','checking')), 0) AS deposits,
+                       COALESCE((SELECT SUM(a.balance) FROM accounts a WHERE {$openAcct} AND a.account_type IN ('savings','checking','term_deposit')), 0) AS deposits,
                        COALESCE((SELECT SUM(a.balance) FROM accounts a WHERE {$openAcct} AND a.account_type = 'regular_shares'), 0) AS shares,
                        COALESCE((SELECT SUM(l.outstanding_balance) FROM loans l WHERE {$activeLoan} AND l.loan_type <> 'credit_line' AND {$regCond}), 0) AS reg_loan,
                        COALESCE((SELECT SUM(l.outstanding_balance) FROM loans l WHERE {$activeLoan} AND l.loan_type = 'credit_line'), 0) AS loc,

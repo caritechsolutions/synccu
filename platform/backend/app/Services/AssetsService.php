@@ -166,7 +166,8 @@ final class AssetsService
         $rows = []; $lines = []; $total = 0.0;
         foreach ($this->listInvestments()['items'] as $i) {
             if ($i['status'] !== 'active' || (float) $i['annual_rate'] <= 0) { continue; }
-            $from = $i['last_accrued_through'] ?? $go ?? $i['acquired_date'];
+            // Start where the last accrual ended; otherwise at go-live or the purchase date, whichever is later
+            $from = $i['last_accrued_through'] ?: max((string) $go, (string) $i['acquired_date']);
             if (!$from || $from >= $through) { continue; }
             $days = (int) (new \DateTimeImmutable($through))->diff(new \DateTimeImmutable($from))->days;
             $amt = round((float) $i['cost'] * (float) $i['annual_rate'] / 100 / 365 * $days, 2);

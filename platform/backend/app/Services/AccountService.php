@@ -389,6 +389,7 @@ final class AccountService
         return match ($type) {
             'checking'         => 'Checking Account',
             'savings'          => 'Savings Account',
+            'term_deposit'     => 'Term Deposit',
             'permanent_shares' => 'Permanent Shares Account',
             'regular_shares'   => 'Regular Shares Account',
             'loan'             => 'Loan Account',

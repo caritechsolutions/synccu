@@ -50,6 +50,8 @@
       <a href="loans.html" class="nav-item"><svg class="nav-icon"><use href="#icon-credit-card"/></svg><span>Loans</span></a>
       <a href="loan-types.html" class="nav-item"><svg class="nav-icon"><use href="#icon-credit-card"/></svg><span>Loan Types</span></a>
       <a href="reports.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Reports</span></a>
+      <a href="accounting.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Accounting</span></a>
+      <a href="registers.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Assets &amp; Payables</span></a>
       <a href="cash-management.html" class="nav-item"><svg class="nav-icon"><use href="#icon-key"/></svg><span>Cash</span></a>
       <a href="network.html" class="nav-item"><svg class="nav-icon"><use href="#icon-globe"/></svg><span>Network</span></a>
       <a href="settings.html" class="nav-item"><svg class="nav-icon"><use href="#icon-settings"/></svg><span>Settings</span></a>
@@ -115,6 +117,7 @@
             <option value="all">All Types</option>
             <option value="checking">Checking</option>
             <option value="savings">Savings</option>
+            <option value="term_deposit">Term Deposit</option>
             <option value="permanent_shares">Permanent Shares</option>
             <option value="regular_shares">Regular Shares</option>
           </select>
@@ -213,6 +216,7 @@
               <option value="">Select type...</option>
               <option value="savings">Savings</option>
               <option value="checking">Checking</option>
+              <option value="term_deposit">Term Deposit</option>
               <option value="permanent_shares">Permanent Shares</option>
               <option value="regular_shares">Regular Shares</option>
             </select>
@@ -239,6 +243,10 @@
                 </select>
               </div>
             </div>
+          </div>
+          <div class="form-group" id="maturityGroup" style="display:none">
+            <label for="maturityDate">Maturity Date</label>
+            <input type="date" id="maturityDate" class="form-input">
           </div>
           <div class="form-group">
             <label for="initialDeposit">Initial Deposit</label>
@@ -279,6 +287,7 @@
             <select id="prodCategory" class="form-select" required>
               <option value="savings">Savings (earns interest)</option>
               <option value="checking">Checking (earns interest)</option>
+              <option value="term_deposit">Term Deposit (earns interest)</option>
               <option value="permanent_shares">Permanent Shares (earns dividend)</option>
               <option value="regular_shares">Regular Shares (earns dividend)</option>
             </select>
@@ -389,8 +398,8 @@
   <script src="../js/admin-common.js"></script>
   <script>
     const INTERVAL_LABELS = { yearly:'Yearly', bi_annually:'Bi-Annually', quarterly:'Quarterly' };
-    const TYPE_LABELS = { savings:'Savings', checking:'Checking', permanent_shares:'Permanent Shares', regular_shares:'Regular Shares', loan:'Loan' };
-    const TYPE_CLASSES = { checking:'badge-primary', savings:'badge-info', permanent_shares:'badge-purple', regular_shares:'badge-purple', loan:'badge-warning' };
+    const TYPE_LABELS = { savings:'Savings', checking:'Checking', term_deposit:'Term Deposit', permanent_shares:'Permanent Shares', regular_shares:'Regular Shares', loan:'Loan' };
+    const TYPE_CLASSES = { checking:'badge-primary', savings:'badge-info', term_deposit:'badge-info', permanent_shares:'badge-purple', regular_shares:'badge-purple', loan:'badge-warning' };
     const STATUS_CLASSES = { active:'badge-success', frozen:'badge-muted', closed:'badge-danger', dormant:'badge-warning' };
     let productsCache = [];
 
@@ -438,6 +447,7 @@
 
     // ── Account type changes → load matching products ───────────────
     document.getElementById('accountType').addEventListener('change', function() {
+      document.getElementById('maturityGroup').style.display = this.value === 'term_deposit' ? '' : 'none';
       const isShares = this.value === 'permanent_shares' || this.value === 'regular_shares';
       if (isShares) {
         document.getElementById('earningFieldsGroup').style.display = 'none';
@@ -603,6 +613,7 @@
         earning_rate: document.getElementById('earningRate').value || '0',
         earning_interval: document.getElementById('earningInterval').value,
         initial_deposit: document.getElementById('initialDeposit').value,
+        maturity_date: document.getElementById('accountType').value === 'term_deposit' ? (document.getElementById('maturityDate').value || null) : null,
       };
       if (isInst) {
         data.is_institutional = true;

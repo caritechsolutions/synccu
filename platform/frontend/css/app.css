@@ -2473,6 +2473,12 @@ code {
     overflow-x: hidden;
 }
 
+/* Inside the admin wrapper the sidebar offset is already applied by .main-wrapper */
+.main-wrapper > .main-content {
+    margin-left: 0;
+    min-height: 0;
+}
+
 /* Stats Grid */
 .stats-grid {
     display: grid;

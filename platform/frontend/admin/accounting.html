@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="SyncCU Admin - General ledger, journals and period close.">
+  <title>Accounting - SyncCU Admin</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="../css/app.css">
+  <script>
+    if (!localStorage.getItem('synccu-token')) { window.location.href = '../index.html'; }
+  </script>
+  <style>
+    .acc-tabs{display:flex;gap:0;border-bottom:2px solid var(--border,#e5e7eb);margin-bottom:1.25rem;flex-wrap:wrap}
+    .acc-tab{padding:.7rem 1.1rem;cursor:pointer;border:none;background:none;font-size:.875rem;font-weight:500;color:var(--text-muted);border-bottom:2px solid transparent;margin-bottom:-2px}
+    .acc-tab.active{color:var(--primary,#2563eb);border-bottom-color:var(--primary,#2563eb)}
+    .acc-panel{display:none}.acc-panel.active{display:block}
+    .acc-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1rem}
+    .acc-card{background:var(--bg-card,#fff);border:1px solid var(--border,#e5e7eb);border-radius:10px;padding:1rem}
+    .acc-card-label{font-size:.75rem;color:var(--text-muted)}.acc-card-value{font-size:1.4rem;font-weight:700;margin-top:.15rem}.acc-card-sub{font-size:.75rem;color:var(--text-muted);margin-top:.15rem}
+    .acc-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem}
+    .acc-rules{display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1.2fr);gap:.4rem .75rem;align-items:center;font-size:.875rem}
+    @media (max-width:700px){.acc-rules{grid-template-columns:1fr}}
+  </style>
+  <style media="print">
+    @page { margin: 12mm; }
+    html, body { background:#fff !important; color:#000 !important; height:auto !important; overflow:visible !important; }
+    .sidebar,.sidebar-overlay,.topbar,.page-header,.acc-tabs,#reportControls,.btn,.modal-overlay { display:none !important; }
+    .main-wrapper,.main-content { margin:0 !important; padding:0 !important; width:100% !important; max-width:none !important; }
+    .acc-panel { display:none !important; } #tab-reports.acc-panel.print-target, .acc-panel.active { display:block !important; }
+    .card { box-shadow:none !important; border:none !important; padding:0 !important; }
+    #printHeader { display:block !important; } #printHeader h2 { margin:0 0 .25rem 0; font-size:15pt; }
+    .table-responsive { overflow:visible !important; max-height:none !important; }
+    table.data-table { width:100% !important; border-collapse:collapse !important; font-size:9pt !important; }
+    table.data-table th, table.data-table td { border:1px solid #bbb !important; padding:2px 5px !important; color:#000 !important; background:#fff !important; }
+    table.data-table thead { display:table-header-group; } table.data-table tr { page-break-inside:avoid; }
+    a { color:#000 !important; text-decoration:none !important; }
+  </style>
+</head>
+<body>
+  <!-- SVG Sprite -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="icon-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="icon-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+    <symbol id="icon-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+    <symbol id="icon-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+    <symbol id="icon-credit-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></symbol>
+    <symbol id="icon-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></symbol>
+    <symbol id="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  </svg>
+
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand"><h2>SyncCU</h2></div>
+    <nav class="sidebar-nav">
+      <a href="dashboard.html" class="nav-item"><svg class="nav-icon"><use href="#icon-dashboard"/></svg><span>Dashboard</span></a>
+      <a href="members.html" class="nav-item"><svg class="nav-icon"><use href="#icon-users"/></svg><span>Members</span></a>
+      <a href="accounts.html" class="nav-item"><svg class="nav-icon"><use href="#icon-wallet"/></svg><span>Accounts</span></a>
+      <a href="transactions.html" class="nav-item"><svg class="nav-icon"><use href="#icon-send"/></svg><span>Transactions</span></a>
+      <a href="loans.html" class="nav-item"><svg class="nav-icon"><use href="#icon-credit-card"/></svg><span>Loans</span></a>
+      <a href="loan-types.html" class="nav-item"><svg class="nav-icon"><use href="#icon-credit-card"/></svg><span>Loan Types</span></a>
+      <a href="reports.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Reports</span></a>
+      <a href="accounting.html" class="nav-item active"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Accounting</span></a>
+      <a href="registers.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Assets &amp; Payables</span></a>
+      <a href="cash-management.html" class="nav-item"><svg class="nav-icon"><use href="#icon-key"/></svg><span>Cash</span></a>
+      <a href="network.html" class="nav-item"><svg class="nav-icon"><use href="#icon-globe"/></svg><span>Network</span></a>
+      <a href="settings.html" class="nav-item"><svg class="nav-icon"><use href="#icon-settings"/></svg><span>Settings</span></a>
+    </nav>
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item" id="logoutBtn"><svg class="nav-icon"><use href="#icon-logout"/></svg><span>Logout</span></a>
+    </div>
+  </aside>
+
+  <div class="main-wrapper">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="hamburger" id="hamburgerBtn" aria-label="Toggle menu"><svg><use href="#icon-menu"/></svg></button>
+        <div class="search-box">
+          <svg class="search-icon"><use href="#icon-search"/></svg>
+          <input type="text" placeholder="Search..." aria-label="Search">
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="topbar-btn theme-toggle" id="themeToggle" aria-label="Toggle theme">
+          <svg class="icon-sun"><use href="#icon-sun"/></svg>
+          <svg class="icon-moon" style="display:none"><use href="#icon-moon"/></svg>
+        </button>
+        <button class="topbar-btn notification-btn" aria-label="Notifications">
+          <svg><use href="#icon-bell"/></svg><span class="badge">3</span>
+        </button>
+        <div class="user-menu" id="userMenu">
+          <button class="user-avatar-btn" id="userAvatarBtn">
+            <div class="avatar">AD</div>
+            <svg class="chevron"><use href="#icon-chevron-down"/></svg>
+          </button>
+          <div class="user-dropdown" id="userDropdown">
+            <div class="dropdown-header"><strong>Admin User</strong><span>admin@synccu.com</span></div>
+            <div class="dropdown-divider"></div>
+            <a href="settings.html" class="dropdown-item"><svg><use href="#icon-settings"/></svg> Settings</a>
+            <a href="#" class="dropdown-item" id="logoutBtn2"><svg><use href="#icon-logout"/></svg> Logout</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+        <main class="main-content">
+      <div class="page-header">
+        <div>
+          <h1 class="page-title">Accounting</h1>
+          <p class="page-subtitle">General ledger, journals, period close and ledger reports.</p>
+        </div>
+        <div style="display:flex;gap:.5rem;align-items:center">
+          <span id="accStatusBadge" class="badge badge-muted">Loading...</span>
+          <button class="btn btn-secondary" id="syncBtn" title="Post any transactions that are not in the ledger yet">Update Ledger</button>
+        </div>
+      </div>
+
+      <div class="acc-tabs">
+        <button class="acc-tab" data-tab="overview">Overview</button>
+        <button class="acc-tab" data-tab="chart">Chart of Accounts</button>
+        <button class="acc-tab" data-tab="journals">Journals</button>
+        <button class="acc-tab" data-tab="reports">Reports</button>
+        <button class="acc-tab" data-tab="periods">Period Close</button>
+        <button class="acc-tab" data-tab="setup">Setup</button>
+      </div>
+
+      <!-- ================= OVERVIEW ================= -->
+      <div class="acc-panel" id="tab-overview">
+        <div class="acc-cards" id="overviewCards"></div>
+        <div class="card" style="padding:1.25rem;margin-top:1rem" id="gettingStarted"></div>
+        <div class="card" style="padding:1.25rem;margin-top:1rem">
+          <h3 style="margin:0 0 .5rem 0">Reconciliation</h3>
+          <p style="font-size:.8rem;color:var(--text-muted);margin:0 0 .75rem 0">Each control account in the ledger compared with the detail it summarises. A difference means the ledger and the member/loan/cash records disagree, usually because opening balances differ from the records loaded at go-live.</p>
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Area</th><th>Ledger account</th><th style="text-align:right">Ledger</th><th style="text-align:right">Records</th><th style="text-align:right">Difference</th><th>Detail</th></tr></thead><tbody id="reconBody"><tr><td colspan="6" style="text-align:center;padding:1rem">Loading...</td></tr></tbody></table></div>
+          <div id="unpostedBox" style="display:none;margin-top:1rem">
+            <h4 style="margin:0 0 .4rem 0;color:#b45309">Transactions not yet in the ledger</h4>
+            <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Date</th><th>Reference</th><th>Type</th><th style="text-align:right">Amount</th><th>Why</th></tr></thead><tbody id="unpostedBody"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= CHART ================= -->
+      <div class="acc-panel" id="tab-chart">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;flex-wrap:wrap;gap:.5rem">
+            <h3 style="margin:0">Chart of Accounts</h3>
+            <div style="display:flex;gap:.5rem">
+              <button class="btn btn-secondary" id="loadTemplateBtn">Load Standard Template</button>
+              <button class="btn btn-primary" id="addAccountBtn">+ Add Account</button>
+            </div>
+          </div>
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Code</th><th>Account</th><th>Type</th><th>Return item</th><th style="text-align:right">Balance</th><th>Status</th><th style="width:90px"></th></tr></thead><tbody id="chartBody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ================= JOURNALS ================= -->
+      <div class="acc-panel" id="tab-journals">
+        <div class="card" style="padding:1rem;margin-bottom:1rem">
+          <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end">
+            <div class="form-group" style="margin:0"><label style="font-size:.75rem">Status</label><select id="jStatus" class="form-select"><option value="">All</option><option value="pending">Awaiting approval</option><option value="posted">Posted</option><option value="rejected">Rejected</option></select></div>
+            <div class="form-group" style="margin:0"><label style="font-size:.75rem">Source</label><select id="jSource" class="form-select"><option value="not_auto">Manual and system journals</option><option value="">Everything</option><option value="auto">Automatic (transactions)</option><option value="manual">Manual</option><option value="opening">Opening</option><option value="recurring">Recurring</option><option value="closing">Year-end</option></select></div>
+            <div class="form-group" style="margin:0"><label style="font-size:.75rem">From</label><input type="date" id="jFrom" class="form-input"></div>
+            <div class="form-group" style="margin:0"><label style="font-size:.75rem">To</label><input type="date" id="jTo" class="form-input"></div>
+            <div class="form-group" style="margin:0;flex:1;min-width:160px"><label style="font-size:.75rem">Search</label><input type="text" id="jSearch" class="form-input" placeholder="Description or number"></div>
+            <button class="btn btn-secondary" id="jFilterBtn">Filter</button>
+            <button class="btn btn-primary" id="newJournalBtn">+ New Journal</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Date</th><th>Number</th><th>Description</th><th>Source</th><th style="text-align:right">Amount</th><th>Status</th><th>Entered by</th></tr></thead><tbody id="journalsBody"></tbody></table></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:.75rem 1rem"><span id="jPageInfo" style="font-size:.8rem;color:var(--text-muted)"></span><div style="display:flex;gap:.35rem"><button class="btn btn-secondary btn-sm" id="jPrev">Previous</button><button class="btn btn-secondary btn-sm" id="jNext">Next</button></div></div>
+        </div>
+        <div class="card" style="margin-top:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:1rem 1.25rem;flex-wrap:wrap;gap:.5rem">
+            <div><h3 style="margin:0">Recurring Journals</h3><span style="font-size:.8rem;color:var(--text-muted)">Accruals that repeat, such as the audit fee or rent. They post automatically on their date.</span></div>
+            <button class="btn btn-secondary" id="newRecurringBtn">+ New Recurring Journal</button>
+          </div>
+          <div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Name</th><th>Frequency</th><th>Next run</th><th>Ends</th><th style="text-align:right">Amount</th><th>Status</th><th style="width:120px"></th></tr></thead><tbody id="recurringBody"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ================= REPORTS ================= -->
+      <div class="acc-panel" id="tab-reports">
+        <div class="card" style="padding:1rem;margin-bottom:1rem" id="reportControls">
+          <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end">
+            <div class="form-group" style="margin:0"><label style="font-size:.75rem">Report</label>
+              <select id="rType" class="form-select">
+                <option value="trial-balance">Trial Balance</option>
+                <option value="balance-sheet">Statement of Financial Position</option>
+                <option value="income-statement">Statement of Income</option>
+                <option value="ledger">Account Ledger</option>
+                <option value="regulatory">Regulatory Return Totals</option>
+              </select></div>
+            <div class="form-group" style="margin:0" id="rAccountGroup"><label style="font-size:.75rem">Account</label><select id="rAccount" class="form-select" style="min-width:240px"></select></div>
+            <div class="form-group" style="margin:0" id="rFromGroup"><label style="font-size:.75rem">From</label><input type="date" id="rFrom" class="form-input"></div>
+            <div class="form-group" style="margin:0"><label style="font-size:.75rem" id="rToLabel">As at</label><input type="date" id="rTo" class="form-input"></div>
+            <button class="btn btn-primary" id="rRunBtn">Generate</button>
+            <div style="flex:1"></div>
+            <button class="btn btn-secondary" id="rPrintBtn">Print</button>
+            <button class="btn btn-secondary" id="rExportBtn">Export CSV</button>
+          </div>
+        </div>
+        <div class="card" id="reportArea" style="padding:1.25rem">
+          <div id="printHeader" style="display:none"><h2 id="printCuName"></h2></div>
+          <h3 id="rTitle" style="margin:0 0 .25rem 0">Trial Balance</h3>
+          <div id="rSub" style="font-size:.8rem;color:var(--text-muted);margin-bottom:.75rem"></div>
+          <div id="rContent"><p style="color:var(--text-muted)">Choose a report and click Generate.</p></div>
+        </div>
+      </div>
+
+      <!-- ================= PERIODS ================= -->
+      <div class="acc-panel" id="tab-periods">
+        <div class="acc-grid2">
+          <div class="card" style="padding:1.25rem">
+            <h3 style="margin:0 0 .5rem 0">Close a Period</h3>
+            <p style="font-size:.8rem;color:var(--text-muted)">Closing locks every date up to and including the one you choose. No journal can be posted or changed in a closed period. Transactions later entered with an earlier date are posted on the first open day, with a note.</p>
+            <p style="font-size:.9rem">Closed through: <strong id="lockedThrough">-</strong></p>
+            <div style="display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap">
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">Close through</label><input type="date" id="closeDate" class="form-input"></div>
+              <button class="btn btn-primary" id="closeBtn">Close Period</button>
+              <button class="btn btn-secondary" id="reopenBtn">Reopen...</button>
+            </div>
+          </div>
+          <div class="card" style="padding:1.25rem">
+            <h3 style="margin:0 0 .5rem 0">Year-End Close</h3>
+            <p style="font-size:.8rem;color:var(--text-muted)">Moves every income and expense balance into the undivided surplus account, dated the last day of the financial year. Run it once the year's entries are complete, then close the period.</p>
+            <div style="display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap">
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">Year-end date</label><input type="date" id="yeDate" class="form-input"></div>
+              <button class="btn btn-primary" id="yeBtn">Post Year-End Close</button>
+            </div>
+          </div>
+          <div class="card" style="padding:1.25rem">
+            <h3 style="margin:0 0 .5rem 0">Appropriation of Surplus</h3>
+            <p style="font-size:.8rem;color:var(--text-muted)">Transfer part of the undivided surplus to a reserve (statutory reserve, common good fund, dividends payable). Creates a journal that follows the normal approval.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">Date</label><input type="date" id="apDate" class="form-input"></div>
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">Amount</label><input type="number" step="0.01" min="0.01" id="apAmount" class="form-input"></div>
+              <div class="form-group" style="margin:0;grid-column:1/-1"><label style="font-size:.75rem">Transfer to</label><select id="apAccount" class="form-select"></select></div>
+              <div class="form-group" style="margin:0;grid-column:1/-1"><label style="font-size:.75rem">Description</label><input type="text" id="apDesc" class="form-input" placeholder="e.g. 25% of surplus to statutory reserve"></div>
+            </div>
+            <button class="btn btn-primary" id="apBtn" style="margin-top:.6rem">Create Appropriation Journal</button>
+          </div>
+          <div class="card" style="padding:1.25rem">
+            <h3 style="margin:0 0 .5rem 0">Ledger Settings</h3>
+            <div class="form-group"><label style="font-size:.75rem">Financial year starts in</label>
+              <select id="fyMonth" class="form-select"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div>
+            <label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" id="reqApproval" style="width:auto"> Manual journals need approval by a second person</label>
+            <button class="btn btn-primary" id="saveSettingsBtn" style="margin-top:.75rem">Save Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= SETUP ================= -->
+      <div class="acc-panel" id="tab-setup">
+        <div class="card" style="padding:1.25rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
+            <div><h3 style="margin:0">Posting Map</h3><span style="font-size:.8rem;color:var(--text-muted)">Which ledger account each kind of transaction posts to. Every transaction after go-live posts automatically using this map.</span></div>
+            <button class="btn btn-primary" id="saveRulesBtn">Save Posting Map</button>
+          </div>
+          <div id="rulesGrid" style="margin-top:1rem"></div>
+        </div>
+        <div class="card" style="padding:1.25rem;margin-top:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
+            <div><h3 style="margin:0">Opening Balances</h3><span style="font-size:.8rem;color:var(--text-muted)">Enter the trial balance at your go-live date. Transactions dated after it post to the ledger automatically; earlier ones are assumed to be included in these figures.</span></div>
+            <div style="display:flex;gap:.5rem;align-items:flex-end">
+              <div class="form-group" style="margin:0"><label style="font-size:.75rem">Go-live date</label><input type="date" id="openDate" class="form-input"></div>
+              <button class="btn btn-primary" id="saveOpeningBtn">Save Opening Balances</button>
+            </div>
+          </div>
+          <div class="table-responsive" style="margin-top:1rem"><table class="data-table data-table-sm"><thead><tr><th>Code</th><th>Account</th><th>Type</th><th style="width:150px;text-align:right">Debit</th><th style="width:150px;text-align:right">Credit</th></tr></thead><tbody id="openingBody"></tbody>
+            <tfoot><tr style="font-weight:700"><td colspan="3">Totals</td><td style="text-align:right" id="openTd">0.00</td><td style="text-align:right" id="openTc">0.00</td></tr><tr><td colspan="5" id="openDiff" style="font-weight:600"></td></tr></tfoot></table></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Account modal -->
+  <div class="modal-overlay" id="accountModal"><div class="modal" style="max-width:520px">
+    <div class="modal-header"><h3 id="accountModalTitle">Add Account</h3><button class="icon-btn modal-close" data-close="accountModal">&times;</button></div>
+    <form id="accountForm"><div class="modal-body">
+      <input type="hidden" id="acId">
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Code</label><input type="text" id="acCode" class="form-input" maxlength="20" required></div>
+        <div class="form-group" style="flex:2"><label>Type</label><select id="acType" class="form-select" required><option value="asset">Asset</option><option value="liability">Liability</option><option value="equity">Equity</option><option value="income">Income</option><option value="expense">Expense</option></select></div></div>
+      <div class="form-group"><label>Name</label><input type="text" id="acName" class="form-input" maxlength="150" required></div>
+      <div class="form-row"><div class="form-group" style="flex:1"><label>Regulatory return item</label><input type="text" id="acReg" class="form-input" maxlength="20" placeholder="e.g. 2A"></div>
+        <div class="form-group" style="flex:1"><label>&nbsp;</label><label style="display:flex;gap:.4rem;align-items:center"><input type="checkbox" id="acContra" style="width:auto"> Contra account</label></div></div>
+      <div class="form-group"><label>Description</label><input type="text" id="acDesc" class="form-input" maxlength="255"></div>
+      <label style="display:flex;gap:.4rem;align-items:center" id="acActiveWrap"><input type="checkbox" id="acActive" style="width:auto" checked> Active</label>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="accountModal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>
+  </div></div>
+
+  <!-- New journal / recurring modal -->
+  <div class="modal-overlay" id="journalModal"><div class="modal" style="max-width:920px;width:96%">
+    <div class="modal-header"><h3 id="journalModalTitle">New Journal</h3><button class="icon-btn modal-close" data-close="journalModal">&times;</button></div>
+    <form id="journalForm"><div class="modal-body">
+      <input type="hidden" id="jmMode" value="journal"><input type="hidden" id="jmId">
+      <div class="form-row" id="jmJournalFields">
+        <div class="form-group" style="flex:1"><label>Date</label><input type="date" id="jmDate" class="form-input"></div>
+        <div class="form-group" style="flex:3"><label>Description</label><input type="text" id="jmDesc" class="form-input" maxlength="240" placeholder="What this journal is for"></div>
+      </div>
+      <div id="jmRecurringFields" style="display:none">
+        <div class="form-row">
+          <div class="form-group" style="flex:2"><label>Name</label><input type="text" id="rjName" class="form-input" maxlength="150" placeholder="e.g. Audit fee accrual"></div>
+          <div class="form-group" style="flex:1"><label>Frequency</label><select id="rjFreq" class="form-select"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="annually">Annually</option></select></div>
+          <div class="form-group" style="flex:1"><label>Next run</label><input type="date" id="rjNext" class="form-input"></div>
+          <div class="form-group" style="flex:1"><label>Ends (optional)</label><input type="date" id="rjEnd" class="form-input"></div>
+        </div>
+        <div class="form-group"><label>Description</label><input type="text" id="rjDesc" class="form-input" maxlength="240"></div>
+      </div>
+      <div id="jmLines"></div>
+    </div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close="journalModal">Cancel</button><button type="submit" class="btn btn-primary" id="jmSaveBtn">Save Journal</button></div></form>
+  </div></div>
+
+  <!-- Journal detail modal -->
+  <div class="modal-overlay" id="journalViewModal"><div class="modal" style="max-width:820px;width:96%">
+    <div class="modal-header"><h3 id="jvTitle">Journal</h3><button class="icon-btn modal-close" data-close="journalViewModal">&times;</button></div>
+    <div class="modal-body" id="jvBody"></div>
+    <div class="modal-footer" id="jvFooter"></div>
+  </div></div>
+
+  <script src="../js/admin-common.js"></script>
+  <script src="../js/accounting-common.js"></script>
+  <script>
+    const { api, act, money, esc, today, monthStart, $ } = Acc;
+    let status = {};
+    let rulesData = null;
+    let jPage = 1;
+    let currentReport = null;
+
+    // ---------- status / overview ----------
+    async function loadStatus() {
+      status = await api('/status');
+      const b = $('accStatusBadge');
+      if (!status.accounts) { b.textContent = 'Not set up'; b.className = 'badge badge-warning'; }
+      else if (!status.live) { b.textContent = 'Chart ready, no opening balances'; b.className = 'badge badge-warning'; }
+      else { b.textContent = 'Live since ' + status.go_live_date; b.className = 'badge badge-success'; }
+      $('lockedThrough').textContent = status.locked_through || 'nothing closed yet';
+      $('fyMonth').value = String(status.fiscal_year_start_month || 1);
+      $('reqApproval').checked = !!status.require_approval;
+      return status;
+    }
+
+    async function loadOverview() {
+      await loadStatus();
+      const card = (label, value, sub) => '<div class="acc-card"><div class="acc-card-label">' + label + '</div><div class="acc-card-value">' + value + '</div>' + (sub ? '<div class="acc-card-sub">' + sub + '</div>' : '') + '</div>';
+      $('overviewCards').innerHTML =
+        card('Ledger accounts', status.accounts, status.accounts ? '' : 'Load the template or add your own') +
+        card('Go-live date', status.go_live_date || '—', status.live ? 'transactions after this date post automatically' : 'set by opening balances') +
+        card('Closed through', status.locked_through || '—', '') +
+        card('Journals awaiting approval', status.pending_journals, status.pending_journals ? '<a href="#" id="goPending">Review</a>' : '') +
+        card('Posted journals', status.posted_entries, status.sync && status.sync.skipped ? '<span style="color:#b45309">' + status.sync.skipped + ' transaction(s) could not be posted</span>' : 'ledger is up to date');
+      const gp = $('goPending'); if (gp) gp.addEventListener('click', e => { e.preventDefault(); $('jStatus').value = 'pending'; $('jSource').value = ''; document.querySelector('.acc-tab[data-tab="journals"]').click(); });
+
+      const step = (done, text) => '<li style="margin:.35rem 0;color:' + (done ? '#059669' : 'inherit') + '">' + (done ? '&#10003; ' : '&#9675; ') + text + '</li>';
+      $('gettingStarted').innerHTML = status.live
+        ? '<h3 style="margin:0 0 .25rem 0">Ledger is live</h3><p style="font-size:.85rem;color:var(--text-muted);margin:0">Deposits, withdrawals, transfers, loan disbursements and payments, fees, expenses and cash movements post to the ledger automatically. Use Journals for accruals and corrections, and Period Close at month end.</p>'
+        : '<h3 style="margin:0 0 .5rem 0">Getting started</h3><ol style="margin:0;padding-left:1.2rem;font-size:.9rem;list-style:none">' +
+          step(status.accounts > 0, 'Create the chart of accounts: <a href="#" data-go="chart">Chart of Accounts</a> (load the standard template, then rename, add or remove accounts to match yours).') +
+          step(status.accounts > 0 && rulesData && Object.keys(rulesData.rules || {}).length > 0, 'Check the posting map: <a href="#" data-go="setup">Setup</a> (which account each transaction type, product and cash location posts to).') +
+          step(false, 'Enter opening balances at your go-live date: <a href="#" data-go="setup">Setup</a>. The ledger goes live when they are saved.') + '</ol>';
+      $('gettingStarted').querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); document.querySelector('.acc-tab[data-tab="' + a.dataset.go + '"]').click(); }));
+
+      try {
+        const rec = await api('/reports/reconciliation');
+        const rows = rec.rows || [];
+        $('reconBody').innerHTML = rows.length ? rows.map(r => {
+          const diff = r.difference;
+          const color = diff == null ? '#b45309' : Math.abs(diff) < 0.005 ? '#059669' : '#dc2626';
+          return '<tr><td>' + esc(r.label) + '</td><td>' + (r.account ? esc(r.account) : '<span style="color:#b45309">' + esc(r.note || 'not mapped') + '</span>') + '</td>' +
+            '<td style="text-align:right">' + (r.gl_balance == null ? '-' : money(r.gl_balance)) + '</td><td style="text-align:right">' + money(r.subledger) + '</td>' +
+            '<td style="text-align:right;font-weight:600;color:' + color + '">' + (diff == null ? '-' : money(diff)) + '</td><td style="font-size:.75rem;color:var(--text-muted)">' + esc(r.detail || '') + '</td></tr>';
+        }).join('') : '<tr><td colspan="6" style="text-align:center;padding:1rem;color:var(--text-muted)">Nothing to reconcile yet.</td></tr>';
+        const un = rec.unposted || [];
+        $('unpostedBox').style.display = un.length ? '' : 'none';
+        $('unpostedBody').innerHTML = un.slice(0, 100).map(u => '<tr><td>' + u.date + '</td><td class="font-mono" style="font-size:.75rem">' + esc(u.reference) + '</td><td>' + esc(u.type) + '</td><td style="text-align:right">' + money(u.amount) + '</td><td>' + esc(u.reason) + '</td></tr>').join('');
+      } catch (e) { $('reconBody').innerHTML = '<tr><td colspan="6" style="color:#dc2626;padding:1rem">' + esc(e.message) + '</td></tr>'; }
+    }
+
+    $('syncBtn').addEventListener('click', async () => {
+      const r = await act(() => api('/sync', 'POST'));
+      if (r) { alert(r.live ? (r.posted + ' transaction(s) posted to the ledger.' + (r.skipped.length ? '\n' + r.skipped.length + ' could not be posted; see Overview.' : '')) : 'Enter opening balances first; the ledger is not live yet.'); refreshCurrent(); }
+    });
+
+    // ---------- chart ----------
+    async function loadChart() {
+      const accounts = await Acc.loadAccounts();
+      $('loadTemplateBtn').style.display = '';
+      if (!accounts.length) { $('chartBody').innerHTML = '<tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted)">No accounts yet. Click "Load Standard Template" for a ready-made credit union chart you can edit.</td></tr>'; return; }
+      let html = ''; let lastType = '';
+      accounts.forEach(a => {
+        if (a.type !== lastType) { html += '<tr style="background:var(--bg-secondary)"><td colspan="7" style="font-weight:700">' + Acc.TYPE_LABELS[a.type] + '</td></tr>'; lastType = a.type; }
+        html += '<tr' + (a.is_active ? '' : ' style="opacity:.55"') + '><td class="font-mono">' + esc(a.code) + '</td><td>' + esc(a.name) + (a.is_contra ? ' <span class="badge badge-muted" style="font-size:.65rem">contra</span>' : '') + '</td><td>' + a.type + '</td><td>' + esc(a.regulatory_code || '') + '</td>' +
+          '<td style="text-align:right">' + money(a.balance) + '</td><td>' + (a.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Inactive</span>') + '</td>' +
+          '<td style="text-align:right"><button class="btn btn-secondary btn-sm" data-edit="' + a.id + '">Edit</button> ' + (Number(a.line_count) ? '' : '<button class="icon-btn" data-del="' + a.id + '" title="Delete" style="color:var(--danger)">&times;</button>') + '</td></tr>';
+      });
+      $('chartBody').innerHTML = html;
+      $('chartBody').querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openAccount(Acc.getAccounts().find(a => a.id === b.dataset.edit))));
+      $('chartBody').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+        const a = Acc.getAccounts().find(x => x.id === b.dataset.del);
+        if (!confirm('Delete account ' + a.code + ' ' + a.name + '?')) return;
+        if (await act(() => api('/accounts/' + a.id, 'DELETE')) !== null) loadChart();
+      }));
+    }
+    function openAccount(a) {
+      $('accountModalTitle').textContent = a ? 'Edit Account' : 'Add Account';
+      $('acId').value = a ? a.id : ''; $('acCode').value = a ? a.code : ''; $('acName').value = a ? a.name : ''; $('acType').value = a ? a.type : 'asset';
+      $('acReg').value = a ? (a.regulatory_code || '') : ''; $('acContra').checked = a ? !!a.is_contra : false; $('acDesc').value = a ? (a.description || '') : '';
+      $('acActive').checked = a ? !!a.is_active : true; $('acActiveWrap').style.display = a ? '' : 'none';
+      $('acType').disabled = !!(a && Number(a.line_count));
+      Acc.openModal('accountModal');
+    }
+    $('addAccountBtn').addEventListener('click', () => openAccount(null));
+    $('accountForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const id = $('acId').value;
+      const body = { code: $('acCode').value.trim(), name: $('acName').value.trim(), type: $('acType').value, regulatory_code: $('acReg').value.trim(), is_contra: $('acContra').checked, description: $('acDesc').value.trim() };
+      if (id) body.is_active = $('acActive').checked;
+      if (await act(() => api(id ? '/accounts/' + id : '/accounts', id ? 'PUT' : 'POST', body))) { Acc.closeModal('accountModal'); loadChart(); }
+    });
+    $('loadTemplateBtn').addEventListener('click', async () => {
+      if (!confirm('Load the standard credit union chart of accounts and default posting map?\n\nExisting accounts and mappings are kept; only missing ones are added.')) return;
+      const r = await act(() => api('/template', 'POST'));
+      if (r) { alert(r.accounts_created + ' account(s) added, ' + r.rules_set + ' posting rule(s) set.'); rulesData = null; loadChart(); loadStatus(); }
+    });
+
+    // ---------- journals ----------
+    const SOURCE_LABELS = { auto: 'Automatic', manual: 'Manual', opening: 'Opening', recurring: 'Recurring', closing: 'Year-end', reversal: 'Reversal', depreciation: 'Depreciation', investment: 'Investment', payable: 'Payable', provision: 'Provision', accrual: 'Accrual', fixed_asset: 'Fixed asset' };
+    const STATUS_BADGE = { posted: 'badge-success', pending: 'badge-warning', rejected: 'badge-danger', draft: 'badge-muted', reversed: 'badge-muted' };
+    async function loadJournals(page) {
+      jPage = page || 1;
+      const q = new URLSearchParams({ page: jPage, per_page: 25 });
+      [['status', 'jStatus'], ['source', 'jSource'], ['from', 'jFrom'], ['to', 'jTo'], ['search', 'jSearch']].forEach(([k, id]) => { if ($(id).value) q.set(k, $(id).value); });
+      try {
+        const d = await api('/journals?' + q.toString());
+        const items = d.items || [];
+        $('journalsBody').innerHTML = items.length ? items.map(j => '<tr data-id="' + j.id + '" style="cursor:pointer"><td>' + j.entry_date + '</td><td class="font-mono" style="font-size:.78rem">' + esc(j.entry_number) + '</td><td>' + esc(j.description) + (j.reversed_by_entry ? ' <span class="badge badge-muted" style="font-size:.65rem">reversed</span>' : '') + '</td><td>' + (SOURCE_LABELS[j.source] || esc(j.source)) + '</td><td style="text-align:right">' + money(j.total) + '</td><td><span class="badge ' + (STATUS_BADGE[j.status] || 'badge-muted') + '">' + (j.status === 'pending' ? 'awaiting approval' : j.status) + '</span></td><td>' + esc(j.created_by_name || '') + '</td></tr>').join('')
+          : '<tr><td colspan="7" style="text-align:center;padding:1.5rem;color:var(--text-muted)">No journals match.</td></tr>';
+        $('journalsBody').querySelectorAll('tr[data-id]').forEach(tr => tr.addEventListener('click', () => viewJournal(tr.dataset.id)));
+        const pages = Math.max(1, Math.ceil(d.total / d.per_page));
+        $('jPageInfo').textContent = d.total + ' journal(s) · page ' + d.page + ' of ' + pages;
+        $('jPrev').disabled = d.page <= 1; $('jNext').disabled = d.page >= pages;
+      } catch (e) { $('journalsBody').innerHTML = '<tr><td colspan="7" style="color:#dc2626;padding:1rem">' + esc(e.message) + '</td></tr>'; }
+      loadRecurring();
+    }
+    $('jFilterBtn').addEventListener('click', () => loadJournals(1));
+    $('jPrev').addEventListener('click', () => loadJournals(jPage - 1));
+    $('jNext').addEventListener('click', () => loadJournals(jPage + 1));
+
+    async function viewJournal(id) {
+      const j = await act(() => api('/journals/' + id)); if (!j) return;
+      $('jvTitle').textContent = j.entry_number;
+      let td = 0, tc = 0;
+      const lines = (j.lines || []).map(l => { td += Number(l.debit); tc += Number(l.credit); return '<tr><td class="font-mono">' + esc(l.account_code) + '</td><td>' + esc(l.account_name) + (l.memo ? '<div style="font-size:.72rem;color:var(--text-muted)">' + esc(l.memo) + '</div>' : '') + '</td><td style="text-align:right">' + (Number(l.debit) ? money(l.debit) : '') + '</td><td style="text-align:right">' + (Number(l.credit) ? money(l.credit) : '') + '</td></tr>'; }).join('');
+      $('jvBody').innerHTML = '<dl class="detail-list detail-list-grid"><dt>Date</dt><dd>' + j.entry_date + '</dd><dt>Status</dt><dd><span class="badge ' + (STATUS_BADGE[j.status] || 'badge-muted') + '">' + (j.status === 'pending' ? 'awaiting approval' : j.status) + '</span></dd><dt>Source</dt><dd>' + (SOURCE_LABELS[j.source] || esc(j.source)) + '</dd><dt>Entered by</dt><dd>' + esc(j.created_by_name || '-') + '</dd><dt>Approved by</dt><dd>' + esc(j.approved_by_name || '-') + '</dd><dt>Description</dt><dd>' + esc(j.description) + '</dd></dl>' +
+        '<div class="table-responsive" style="margin-top:.75rem"><table class="data-table data-table-sm"><thead><tr><th>Code</th><th>Account</th><th style="text-align:right">Debit</th><th style="text-align:right">Credit</th></tr></thead><tbody>' + lines + '</tbody><tfoot><tr style="font-weight:700"><td colspan="2">Totals</td><td style="text-align:right">' + money(td) + '</td><td style="text-align:right">' + money(tc) + '</td></tr></tfoot></table></div>';
+      let foot = '<button class="btn btn-secondary" data-close="journalViewModal">Close</button>';
+      if (j.status === 'pending') foot = '<button class="btn btn-danger" id="jvReject">Reject</button><button class="btn btn-success" id="jvApprove">Approve and Post</button>' + foot;
+      if (j.status === 'posted' && !j.reversed_by_entry && !['opening'].includes(j.source)) foot = '<button class="btn btn-secondary" id="jvReverse">Reverse</button>' + foot;
+      $('jvFooter').innerHTML = foot;
+      const done = () => { Acc.closeModal('journalViewModal'); loadJournals(jPage); loadStatus(); };
+      if ($('jvApprove')) $('jvApprove').addEventListener('click', async () => { if (await act(() => api('/journals/' + id + '/approve', 'POST'))) done(); });
+      if ($('jvReject')) $('jvReject').addEventListener('click', async () => { const reason = prompt('Reason for rejecting this journal:'); if (reason === null) return; if (await act(() => api('/journals/' + id + '/reject', 'POST', { reason }))) done(); });
+      if ($('jvReverse')) $('jvReverse').addEventListener('click', async () => { const date = prompt('Date for the reversing entry (YYYY-MM-DD):', today()); if (!date) return; if (await act(() => api('/journals/' + id + '/reverse', 'POST', { date }))) done(); });
+      Acc.openModal('journalViewModal');
+    }
+
+    let jmEditor = null;
+    async function openJournalModal(mode, rec) {
+      if (!Acc.getAccounts().length) await Acc.loadAccounts();
+      if (!jmEditor) jmEditor = Acc.lineEditor('jmLines');
+      jmEditor.reset();
+      $('jmMode').value = mode; $('jmId').value = rec ? rec.id : '';
+      $('jmJournalFields').style.display = mode === 'journal' ? '' : 'none';
+      $('jmRecurringFields').style.display = mode === 'recurring' ? '' : 'none';
+      $('journalModalTitle').textContent = mode === 'journal' ? 'New Journal' : (rec ? 'Edit Recurring Journal' : 'New Recurring Journal');
+      $('jmSaveBtn').textContent = mode === 'journal' ? (status.require_approval ? 'Submit for Approval' : 'Post Journal') : 'Save';
+      $('jmDate').value = today(); $('jmDesc').value = '';
+      $('rjName').value = rec ? rec.name : ''; $('rjFreq').value = rec ? rec.frequency : 'monthly'; $('rjNext').value = rec ? rec.next_run_date : today(); $('rjEnd').value = rec ? (rec.end_date || '') : ''; $('rjDesc').value = rec ? (rec.description || '') : '';
+      if (rec) jmEditor.setLines(rec.lines || []);
+      Acc.openModal('journalModal');
+    }
+    $('newJournalBtn').addEventListener('click', () => openJournalModal('journal'));
+    $('newRecurringBtn').addEventListener('click', () => openJournalModal('recurring'));
+    $('journalForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const lines = jmEditor.getLines();
+      if (lines.length < 2) { alert('Enter at least two lines.'); return; }
+      if ($('jmMode').value === 'journal') {
+        if (!$('jmDesc').value.trim()) { alert('Enter a description.'); return; }
+        const r = await act(() => api('/journals', 'POST', { entry_date: $('jmDate').value, description: $('jmDesc').value.trim(), lines }));
+        if (r) { Acc.closeModal('journalModal'); alert(r.status === 'pending' ? 'Journal ' + r.entry_number + ' saved. It needs approval by another user before it posts.' : 'Journal ' + r.entry_number + ' posted.'); loadJournals(1); loadStatus(); }
+      } else {
+        const id = $('jmId').value;
+        const body = { name: $('rjName').value.trim(), frequency: $('rjFreq').value, next_run_date: $('rjNext').value, end_date: $('rjEnd').value || null, description: $('rjDesc').value.trim(), lines };
+        if (await act(() => api(id ? '/recurring/' + id : '/recurring', id ? 'PUT' : 'POST', body))) { Acc.closeModal('journalModal'); loadRecurring(); }
+      }
+    });
+    async function loadRecurring() {
+      try {
+        const d = await api('/recurring'); const items = d.items || [];
+        $('recurringBody').innerHTML = items.length ? items.map(r => { const amt = (r.lines || []).reduce((s, l) => s + (Number(l.debit) || 0), 0); return '<tr><td>' + esc(r.name) + '</td><td>' + r.frequency + '</td><td>' + r.next_run_date + '</td><td>' + (r.end_date || '-') + '</td><td style="text-align:right">' + money(amt) + '</td><td>' + (r.is_active ? '<span class="badge badge-success">Active</span>' : '<span class="badge badge-muted">Paused</span>') + '</td><td style="text-align:right"><button class="btn btn-secondary btn-sm" data-redit="' + r.id + '">Edit</button> <button class="icon-btn" data-rdel="' + r.id + '" style="color:var(--danger)">&times;</button></td></tr>'; }).join('')
+          : '<tr><td colspan="7" style="text-align:center;padding:1rem;color:var(--text-muted)">No recurring journals.</td></tr>';
+        $('recurringBody').querySelectorAll('[data-redit]').forEach(b => b.addEventListener('click', () => openJournalModal('recurring', items.find(x => x.id === b.dataset.redit))));
+        $('recurringBody').querySelectorAll('[data-rdel]').forEach(b => b.addEventListener('click', async () => { if (!confirm('Delete this recurring journal? Entries already posted stay.')) return; if (await act(() => api('/recurring/' + b.dataset.rdel, 'DELETE'))) loadRecurring(); }));
+      } catch (e) {}
+    }
+
+    // ---------- reports ----------
+    const REPORT_TITLES = { 'trial-balance': 'Trial Balance', 'balance-sheet': 'Statement of Financial Position', 'income-statement': 'Statement of Income', ledger: 'Account Ledger', regulatory: 'Regulatory Return Totals' };
+    function reportControls() {
+      const t = $('rType').value;
+      const ranged = t === 'income-statement' || t === 'ledger';
+      $('rFromGroup').style.display = ranged ? '' : 'none';
+      $('rAccountGroup').style.display = t === 'ledger' ? '' : 'none';
+      $('rToLabel').textContent = ranged ? 'To' : 'As at';
+    }
+    $('rType').addEventListener('change', reportControls);
+    async function initReports() {
+      if (!Acc.getAccounts().length) await Acc.loadAccounts();
+      $('rAccount').innerHTML = Acc.accountOptions($('rAccount').value);
+      if (!$('rTo').value) $('rTo').value = today();
+      if (!$('rFrom').value) $('rFrom').value = monthStart();
+      reportControls();
+    }
+    const R = 'style="text-align:right"';
+    $('rRunBtn').addEventListener('click', async () => {
+      const t = $('rType').value, from = $('rFrom').value, to = $('rTo').value;
+      $('rTitle').textContent = REPORT_TITLES[t];
+      $('rContent').innerHTML = '<p>Loading...</p>';
+      try {
+        let html = '';
+        if (t === 'trial-balance') {
+          const d = await api('/reports/trial-balance?as_of=' + to);
+          $('rSub').textContent = 'As at ' + d.as_of;
+          html = '<div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Code</th><th>Account</th><th>Return item</th><th ' + R + '>Debit</th><th ' + R + '>Credit</th></tr></thead><tbody>' +
+            d.rows.filter(r => r.debit || r.credit).map(r => '<tr><td class="font-mono">' + esc(r.code) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.regulatory_code || '') + '</td><td ' + R + '>' + (r.debit ? money(r.debit) : '') + '</td><td ' + R + '>' + (r.credit ? money(r.credit) : '') + '</td></tr>').join('') +
+            '</tbody><tfoot><tr style="font-weight:700;border-top:3px double var(--border)"><td colspan="3">Totals</td><td ' + R + '>' + money(d.total_debit) + '</td><td ' + R + '>' + money(d.total_credit) + '</td></tr></tfoot></table></div>' +
+            '<p style="margin-top:.5rem;font-weight:600;color:' + (d.balanced ? '#059669' : '#dc2626') + '">' + (d.balanced ? 'Debits equal credits.' : 'OUT OF BALANCE by ' + money(Math.abs(d.total_debit - d.total_credit))) + '</p>';
+        } else if (t === 'balance-sheet') {
+          const d = await api('/reports/balance-sheet?as_of=' + to);
+          $('rSub').textContent = 'As at ' + d.as_of;
+          const sec = (title, rows, total, totalLabel) => '<tr style="background:var(--bg-secondary)"><td colspan="3" style="font-weight:700">' + title + '</td></tr>' + rows.map(r => '<tr><td class="font-mono">' + esc(r.code) + '</td><td style="padding-left:1.5rem">' + esc(r.name) + '</td><td ' + R + '>' + (r.balance < 0 ? '(' + money(-r.balance) + ')' : money(r.balance)) + '</td></tr>').join('') + '<tr style="font-weight:700;border-top:2px solid var(--border)"><td colspan="2">' + totalLabel + '</td><td ' + R + '>' + money(total) + '</td></tr>';
+          html = '<div class="table-responsive"><table class="data-table data-table-sm"><tbody>' + sec('ASSETS', d.assets, d.total_assets, 'Total assets') + sec('LIABILITIES', d.liabilities, d.total_liabilities, 'Total liabilities') + sec("MEMBERS' EQUITY", d.equity, d.total_equity, "Total members' equity") +
+            '<tr style="font-weight:700;border-top:3px double var(--border)"><td colspan="2">Total liabilities and members\' equity</td><td ' + R + '>' + money(d.total_liabilities + d.total_equity) + '</td></tr></tbody></table></div>' +
+            (d.balanced ? '' : '<p style="color:#dc2626;font-weight:600">Out of balance by ' + money(Math.abs(d.difference)) + '</p>');
+        } else if (t === 'income-statement') {
+          const d = await api('/reports/income-statement?from=' + from + '&to=' + to);
+          $('rSub').textContent = d.from + ' to ' + d.to;
+          const sec = (title, rows, total, totalLabel) => '<tr style="background:var(--bg-secondary)"><td colspan="3" style="font-weight:700">' + title + '</td></tr>' + (rows.length ? rows.map(r => '<tr><td class="font-mono">' + esc(r.code) + '</td><td style="padding-left:1.5rem">' + esc(r.name) + '</td><td ' + R + '>' + money(r.amount) + '</td></tr>').join('') : '<tr><td colspan="3" style="padding-left:1.5rem;color:var(--text-muted)">None in this period</td></tr>') + '<tr style="font-weight:700;border-top:2px solid var(--border)"><td colspan="2">' + totalLabel + '</td><td ' + R + '>' + money(total) + '</td></tr>';
+          html = '<div class="table-responsive"><table class="data-table data-table-sm"><tbody>' + sec('INCOME', d.income, d.total_income, 'Total income') + sec('EXPENSES', d.expenses, d.total_expenses, 'Total expenses') +
+            '<tr style="font-weight:700;border-top:3px double var(--border)"><td colspan="2">Net surplus for the period</td><td ' + R + '>' + (d.net_surplus < 0 ? '(' + money(-d.net_surplus) + ')' : money(d.net_surplus)) + '</td></tr></tbody></table></div>';
+        } else if (t === 'ledger') {
+          if (!$('rAccount').value) { $('rContent').innerHTML = '<p style="color:#b45309">Choose an account.</p>'; return; }
+          const d = await api('/reports/ledger?account_id=' + $('rAccount').value + '&from=' + from + '&to=' + to);
+          $('rSub').textContent = d.account.code + ' ' + d.account.name + ' · ' + d.from + ' to ' + d.to;
+          html = '<div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Date</th><th>Journal</th><th>Description</th><th ' + R + '>Debit</th><th ' + R + '>Credit</th><th ' + R + '>Balance</th></tr></thead><tbody><tr style="font-weight:600"><td colspan="5">Opening balance</td><td ' + R + '>' + money(d.opening_balance) + '</td></tr>' +
+            d.lines.map(l => '<tr><td>' + l.entry_date + '</td><td class="font-mono" style="font-size:.75rem"><a href="#" data-je="' + l.entry_id + '">' + esc(l.entry_number) + '</a></td><td>' + esc(l.description) + (l.memo ? ' <span style="color:var(--text-muted);font-size:.72rem">' + esc(l.memo) + '</span>' : '') + '</td><td ' + R + '>' + (l.debit ? money(l.debit) : '') + '</td><td ' + R + '>' + (l.credit ? money(l.credit) : '') + '</td><td ' + R + '>' + money(l.balance) + '</td></tr>').join('') +
+            '</tbody><tfoot><tr style="font-weight:700;border-top:3px double var(--border)"><td colspan="3">Totals and closing balance (' + d.lines.length + ' lines)</td><td ' + R + '>' + money(d.total_debit) + '</td><td ' + R + '>' + money(d.total_credit) + '</td><td ' + R + '>' + money(d.closing_balance) + '</td></tr></tfoot></table></div>';
+        } else if (t === 'regulatory') {
+          const d = await api('/reports/regulatory?as_of=' + to);
+          $('rSub').textContent = 'Balances as at ' + d.as_of + ' · income and expenses for the financial year from ' + d.fiscal_year_start;
+          html = '<div class="table-responsive"><table class="data-table data-table-sm"><thead><tr><th>Return item</th><th>Accounts</th><th ' + R + '>Amount</th></tr></thead><tbody>' +
+            d.lines.map(l => '<tr><td style="font-weight:700">' + esc(l.regulatory_code) + '</td><td style="font-size:.8rem">' + l.accounts.map(a => esc(a.code + ' ' + a.name) + ' <span style="color:var(--text-muted)">(' + money(a.amount) + ')</span>').join('<br>') + '</td><td ' + R + ' style="text-align:right;font-weight:600">' + money(l.amount) + '</td></tr>').join('') +
+            (d.unmapped.length ? '<tr style="background:var(--bg-secondary)"><td colspan="3" style="font-weight:700;color:#b45309">Accounts with a balance but no return item</td></tr>' + d.unmapped.map(u => '<tr><td>-</td><td>' + esc(u.code + ' ' + u.name) + '</td><td ' + R + '>' + money(u.amount) + '</td></tr>').join('') : '') + '</tbody></table></div>';
+        }
+        $('rContent').innerHTML = html;
+        $('rContent').querySelectorAll('[data-je]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); viewJournal(a.dataset.je); }));
+        currentReport = t;
+      } catch (e) { $('rContent').innerHTML = '<p style="color:#dc2626">' + esc(e.message) + '</p>'; }
+    });
+    $('rPrintBtn').addEventListener('click', () => {
+      let cu = 'SyncCU'; try { cu = (JSON.parse(localStorage.getItem('synccu-branding') || '{}').name) || cu; } catch (e) {}
+      $('printCuName').textContent = cu; window.print();
+    });
+    $('rExportBtn').addEventListener('click', () => {
+      const t = $('rType').value; const q = new URLSearchParams({ type: t, as_of: $('rTo').value, from: $('rFrom').value, to: $('rTo').value });
+      if (t === 'ledger') { if (!$('rAccount').value) { alert('Choose an account.'); return; } q.set('account_id', $('rAccount').value); }
+      Acc.downloadCsv('/reports/export?' + q.toString(), t + '-' + $('rTo').value + '.csv');
+    });
+
+    // ---------- periods ----------
+    async function initPeriods() {
+      await loadStatus();
+      if (!Acc.getAccounts().length) await Acc.loadAccounts();
+      $('apAccount').innerHTML = Acc.accountOptions('', ['equity', 'liability'], 'Select reserve or payable...');
+      if (!$('apDate').value) $('apDate').value = today();
+    }
+    $('closeBtn').addEventListener('click', async () => {
+      const d = $('closeDate').value; if (!d) { alert('Choose the date to close through.'); return; }
+      if (!confirm('Close the books through ' + d + '?\n\nNothing dated on or before ' + d + ' can be posted or changed afterwards (an administrator can reopen).')) return;
+      if (await act(() => api('/periods/close', 'POST', { date: d }), 'Period closed through ' + d + '.')) loadStatus();
+    });
+    $('reopenBtn').addEventListener('click', async () => {
+      const d = prompt('Reopen the books. Enter the new "closed through" date (YYYY-MM-DD), or leave blank to reopen everything:', '');
+      if (d === null) return;
+      if (await act(() => api('/periods/reopen', 'POST', { date: d.trim() || null }), 'Done.')) loadStatus();
+    });
+    $('yeBtn').addEventListener('click', async () => {
+      const d = $('yeDate').value; if (!d) { alert('Choose the year-end date.'); return; }
+      if (!confirm('Post the year-end close at ' + d + '?\n\nAll income and expense balances up to that date are moved to the undivided surplus account.')) return;
+      const r = await act(() => api('/periods/year-end', 'POST', { date: d }));
+      if (r) alert('Year-end close posted as ' + r.entry.entry_number + '. Surplus transferred: ' + money(r.surplus));
+    });
+    $('apBtn').addEventListener('click', async () => {
+      const body = { date: $('apDate').value, amount: parseFloat($('apAmount').value), to_account_id: $('apAccount').value, description: $('apDesc').value.trim() };
+      if (!body.to_account_id || !(body.amount > 0)) { alert('Enter the amount and choose the account to transfer to.'); return; }
+      const r = await act(() => api('/periods/appropriate', 'POST', body));
+      if (r) { alert('Journal ' + r.entry_number + (r.status === 'pending' ? ' saved and awaiting approval.' : ' posted.')); $('apAmount').value = ''; loadStatus(); }
+    });
+    $('saveSettingsBtn').addEventListener('click', async () => {
+      if (await act(() => api('/settings', 'PUT', { fiscal_year_start_month: parseInt($('fyMonth').value, 10), require_approval: $('reqApproval').checked }), 'Settings saved.')) loadStatus();
+    });
+
+    // ---------- setup ----------
+    async function loadSetup() {
+      await loadStatus();
+      const accounts = await Acc.loadAccounts();
+      rulesData = await api('/rules');
+      const groups = {};
+      rulesData.definitions.forEach(d => { (groups[d.group] = groups[d.group] || []).push(d); });
+      let html = '';
+      if (!accounts.length) html = '<p style="color:#b45309">Create the chart of accounts first.</p>';
+      Object.keys(groups).forEach(g => {
+        html += '<h4 style="margin:1rem 0 .4rem 0;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted)">' + esc(g) + '</h4><div class="acc-rules">';
+        groups[g].forEach(d => { html += '<label>' + esc(d.label) + '</label><select class="form-select rule-sel" data-key="' + d.key + '">' + Acc.accountOptions(rulesData.rules[d.key] || '', null, '— not mapped —') + '</select>'; });
+        html += '</div>';
+      });
+      if ((rulesData.products || []).length) {
+        html += '<h4 style="margin:1rem 0 .4rem 0;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted)">Account products (override the type default)</h4><div class="acc-rules">';
+        rulesData.products.forEach(p => { html += '<label>' + esc(p.name) + ' <span style="color:var(--text-muted)">(' + esc(p.category.replace(/_/g, ' ')) + ')</span></label><select class="form-select prod-sel" data-id="' + p.id + '">' + Acc.accountOptions(p.gl_account_id || '', ['liability', 'equity'], '— use the type default —') + '</select>'; });
+        html += '</div>';
+      }
+      if ((rulesData.locations || []).length) {
+        html += '<h4 style="margin:1rem 0 .4rem 0;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted)">Cash locations (override the type default)</h4><div class="acc-rules">';
+        rulesData.locations.forEach(l => { html += '<label>' + esc(l.name) + ' <span style="color:var(--text-muted)">(' + esc(l.type.replace(/_/g, ' ')) + ')</span></label><select class="form-select loc-sel" data-id="' + l.id + '">' + Acc.accountOptions(l.gl_account_id || '', ['asset'], '— use the type default —') + '</select>'; });
+        html += '</div>';
+      }
+      $('rulesGrid').innerHTML = html;
+
+      // opening balances grid
+      const op = await api('/opening');
+      const existing = {};
+      if (op.entry) (op.entry.lines || []).forEach(l => { existing[l.account_id] = l; });
+      $('openDate').value = op.go_live_date || $('openDate').value || '';
+      $('openingBody').innerHTML = accounts.filter(a => a.is_active || existing[a.id]).map(a => { const e = existing[a.id] || {}; return '<tr data-id="' + a.id + '"><td class="font-mono">' + esc(a.code) + '</td><td>' + esc(a.name) + '</td><td>' + a.type + '</td><td><input type="number" step="0.01" min="0" class="form-input op-d" style="text-align:right" value="' + (Number(e.debit) || '') + '"></td><td><input type="number" step="0.01" min="0" class="form-input op-c" style="text-align:right" value="' + (Number(e.credit) || '') + '"></td></tr>'; }).join('');
+      $('openingBody').querySelectorAll('input').forEach(i => i.addEventListener('input', openingTotals));
+      openingTotals();
+    }
+    function openingLines() {
+      const lines = [];
+      $('openingBody').querySelectorAll('tr').forEach(tr => { const d = parseFloat(tr.querySelector('.op-d').value) || 0, c = parseFloat(tr.querySelector('.op-c').value) || 0; if (d || c) lines.push({ account_id: tr.dataset.id, debit: d, credit: c }); });
+      return lines;
+    }
+    function openingTotals() {
+      let td = 0, tc = 0; openingLines().forEach(l => { td += l.debit; tc += l.credit; });
+      $('openTd').textContent = money(td); $('openTc').textContent = money(tc);
+      const diff = Math.round((td - tc) * 100) / 100;
+      $('openDiff').textContent = Math.abs(diff) < 0.005 ? (td ? 'Balanced.' : '') : 'Out of balance by ' + money(Math.abs(diff)) + (diff > 0 ? ' (debits higher)' : ' (credits higher)');
+      $('openDiff').style.color = Math.abs(diff) < 0.005 ? '#059669' : '#dc2626';
+    }
+    $('saveRulesBtn').addEventListener('click', async () => {
+      const rules = {}, products = {}, locations = {};
+      document.querySelectorAll('.rule-sel').forEach(s => { rules[s.dataset.key] = s.value || null; });
+      document.querySelectorAll('.prod-sel').forEach(s => { products[s.dataset.id] = s.value || null; });
+      document.querySelectorAll('.loc-sel').forEach(s => { locations[s.dataset.id] = s.value || null; });
+      if (await act(() => api('/rules', 'PUT', { rules, products, locations }), 'Posting map saved.')) loadSetup();
+    });
+    $('saveOpeningBtn').addEventListener('click', async () => {
+      const date = $('openDate').value; const lines = openingLines();
+      if (!date) { alert('Choose the go-live date.'); return; }
+      if (lines.length < 2) { alert('Enter the opening balances.'); return; }
+      if (!confirm((status.live ? 'Replace the opening balances' : 'Save opening balances and take the ledger live') + ' at ' + date + '?\n\nTransactions dated after ' + date + ' will post to the ledger automatically.')) return;
+      if (await act(() => api('/opening', 'PUT', { date, lines }), 'Opening balances saved. The ledger is live.')) { loadSetup(); }
+    });
+
+    // ---------- tabs ----------
+    let currentTab = 'overview';
+    function refreshCurrent() { showTab(currentTab); }
+    async function showTab(t) {
+      currentTab = t;
+      try {
+        if (t === 'overview') await loadOverview();
+        else if (t === 'chart') await loadChart();
+        else if (t === 'journals') await loadJournals(1);
+        else if (t === 'reports') await initReports();
+        else if (t === 'periods') await initPeriods();
+        else if (t === 'setup') await loadSetup();
+      } catch (e) { alert('Error: ' + e.message); }
+    }
+    (async function init() {
+      try { rulesData = await api('/rules'); } catch (e) {}
+      Acc.tabs(showTab);
+    })();
+  </script>
+</body>
+</html>

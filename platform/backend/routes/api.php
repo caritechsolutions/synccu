@@ -494,7 +494,7 @@ $router->group([
 $router->group([
     'prefix'     => '/api/v1/accounting',
     'middleware'  => [
-        RateLimitMiddleware::class,
+        RateLimitMiddleware::class . ':300',   // these screens load several lists per tab
         AuthMiddleware::class,
         TenantMiddleware::class,
         RBACMiddleware::class . ':admin,manager',

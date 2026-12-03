@@ -46,7 +46,7 @@ final class AdminController
 
         // --- Member funds (loan tracking accounts are NOT deposits) ---
         $totalAccounts = $cnt("SELECT COUNT(*) FROM accounts WHERE tenant_id = ? AND status = 'active' AND account_type <> 'loan'", [$tenantId]);
-        $totalDeposits = $col("SELECT COALESCE(SUM(balance), 0) FROM accounts WHERE tenant_id = ? AND status <> 'closed' AND account_type IN ('savings','checking')", [$tenantId]);
+        $totalDeposits = $col("SELECT COALESCE(SUM(balance), 0) FROM accounts WHERE tenant_id = ? AND status <> 'closed' AND account_type IN ('savings','checking','term_deposit')", [$tenantId]);
         $totalShares   = $col("SELECT COALESCE(SUM(balance), 0) FROM accounts WHERE tenant_id = ? AND status <> 'closed' AND account_type IN ('permanent_shares','regular_shares')", [$tenantId]);
         $memberFunds   = round($totalDeposits + $totalShares, 2);
 

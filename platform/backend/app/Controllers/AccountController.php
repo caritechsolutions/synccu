@@ -113,8 +113,9 @@ final class AccountController
 
         $validator = new Validator($request->all(), [
             'member_id'          => ($isAdmin && !$isInstitutional) ? 'required|string' : 'nullable|string',
-            'account_type'       => 'required|in:checking,savings,permanent_shares,regular_shares',
+            'account_type'       => 'required|in:checking,savings,term_deposit,permanent_shares,regular_shares',
             'account_product_id' => 'nullable|string',
+            'maturity_date'      => 'nullable|string|max:10',
             'name'               => $isInstitutional ? 'required|string|max:100' : 'nullable|string|max:100',
             'currency'           => 'nullable|in:USD,EUR,GBP,CAD,BBD,XCD,TTD,JMD,GYD',
             'initial_deposit'    => 'nullable|string|max:20',
@@ -170,6 +171,17 @@ final class AccountController
             }
 
             $account = $this->accounts->create($data, $tenantId);
+
+            // Term deposits can carry a maturity date
+            $maturity = (string) ($data['maturity_date'] ?? '');
+            if ($account && preg_match('/^\d{4}-\d{2}-\d{2}$/', $maturity)) {
+                try {
+                    \App\Core\Database::getInstance()->query('UPDATE accounts SET maturity_date = ? WHERE id = ?', [$maturity, $account['id']]);
+                    $account['maturity_date'] = $maturity;
+                } catch (\Throwable $e) {
+                    error_log('Maturity date not saved: ' . $e->getMessage());
+                }
+            }
 
             if ($initialDeposit > 0 && $account) {
                 try {
@@ -313,7 +325,7 @@ final class AccountController
         $validator = new Validator($request->all(), [
             'name'                => 'required|string|max:100',
             'code'                => 'required|string|max:20',
-            'category'            => 'required|in:savings,checking,permanent_shares,regular_shares',
+            'category'            => 'required|in:savings,checking,term_deposit,permanent_shares,regular_shares',
             'earning_rate'        => 'nullable|numeric',
             'earning_interval'    => 'nullable|in:yearly,bi_annually,quarterly',
             'min_opening_balance' => 'nullable|numeric',

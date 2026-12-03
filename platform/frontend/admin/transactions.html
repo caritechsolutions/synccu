@@ -91,6 +91,8 @@
       <a href="loans.html" class="nav-item"><svg class="nav-icon"><use href="#icon-credit-card"/></svg><span>Loans</span></a>
       <a href="loan-types.html" class="nav-item"><svg class="nav-icon"><use href="#icon-credit-card"/></svg><span>Loan Types</span></a>
       <a href="reports.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Reports</span></a>
+      <a href="accounting.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Accounting</span></a>
+      <a href="registers.html" class="nav-item"><svg class="nav-icon"><use href="#icon-chart"/></svg><span>Assets &amp; Payables</span></a>
       <a href="cash-management.html" class="nav-item"><svg class="nav-icon"><use href="#icon-key"/></svg><span>Cash</span></a>
       <a href="network.html" class="nav-item"><svg class="nav-icon"><use href="#icon-globe"/></svg><span>Network</span></a>
       <a href="settings.html" class="nav-item"><svg class="nav-icon"><use href="#icon-settings"/></svg><span>Settings</span></a>
@@ -584,6 +586,11 @@
           <div class="form-group">
             <label for="expAmount">Amount</label>
             <input type="number" id="expAmount" class="form-input" step="0.01" min="0.01" placeholder="0.00" required>
+          </div>
+          <div class="form-group">
+            <label for="expLocation">Paid From</label>
+            <select id="expLocation" class="form-select"><option value="">Not from a cash location</option></select>
+            <small style="color:var(--text-muted)">Choose the bank, vault or drawer the money left, so cash stays reconciled.</small>
           </div>
           <div class="form-group">
             <label for="expDesc">Description</label>
@@ -1468,7 +1475,17 @@
 
     // --- Expense Modal ---
     const expenseModal = document.getElementById('expenseModal');
-    document.getElementById('recordExpenseBtn').addEventListener('click', () => expenseModal.classList.add('active'));
+    document.getElementById('recordExpenseBtn').addEventListener('click', async () => {
+      expenseModal.classList.add('active');
+      try {
+        const r = await apiFetch('/api/v1/cash/locations');
+        const items = ((await r.json()).data) || [];
+        const sel = document.getElementById('expLocation');
+        const labels = { bank_account: 'Bank', vault: 'Vault', drawer: 'Drawer' };
+        sel.innerHTML = '<option value="">Not from a cash location</option>' + items.filter(l => l.status === 'active' || !l.status).map(l =>
+          '<option value="' + l.id + '">' + (labels[l.type] || l.type) + ': ' + l.name + ' ($' + Number(l.balance || 0).toLocaleString('en-US', {minimumFractionDigits:2}) + ')</option>').join('');
+      } catch (e) {}
+    });
     document.getElementById('closeExpenseModal').addEventListener('click', () => expenseModal.classList.remove('active'));
     document.getElementById('cancelExpenseBtn').addEventListener('click', () => expenseModal.classList.remove('active'));
     expenseModal.addEventListener('click', (e) => { if (e.target === expenseModal) expenseModal.classList.remove('active'); });
@@ -1483,6 +1500,7 @@
         amount: parseFloat(document.getElementById('expAmount').value),
         description: document.getElementById('expDesc').value,
       };
+      if (document.getElementById('expLocation').value) data.location_id = document.getElementById('expLocation').value;
       try {
         const resp = await apiFetch('/api/v1/transactions/expense', {
           method: 'POST', body: JSON.stringify(data),

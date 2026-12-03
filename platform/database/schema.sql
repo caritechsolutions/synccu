@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `two_factor_secret` VARCHAR(255) DEFAULT NULL,
   `failed_login_attempts` INT DEFAULT 0,
   `locked_until` TIMESTAMP NULL DEFAULT NULL,
+  `last_failed_login_at` DATETIME DEFAULT NULL,
   `password_changed_at` TIMESTAMP NULL DEFAULT NULL,
   `force_password_change` TINYINT(1) DEFAULT 0,
   `last_login_at` TIMESTAMP NULL DEFAULT NULL,

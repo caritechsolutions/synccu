@@ -309,7 +309,12 @@ final class AccountingController
         try {
             $this->gl->ensureCurrent();
             $type = (string) $r->query('type', 'trial-balance');
-            $q = fn($v) => '"' . str_replace('"', '""', (string) ($v ?? '')) . '"';
+            // Stored text is HTML-escaped; decode it for the spreadsheet. A leading = + - @ is neutralised so a cell can never run as a formula.
+            $q = function ($v) {
+                $t = html_entity_decode((string) ($v ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if ($t !== '' && strpbrk($t[0], '=+-@') !== false && !is_numeric($t)) { $t = "'" . $t; }
+                return '"' . str_replace('"', '""', $t) . '"';
+            };
             $n = fn($v) => number_format((float) $v, 2, '.', '');
             switch ($type) {
                 case 'trial-balance':
