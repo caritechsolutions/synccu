@@ -164,3 +164,68 @@ Warnings (non-fatal): a few negative balances (overdrawn — imported as-is) and
 few rows whose national-ID column held a name/date instead of an ID (imported
 with `national_id = NULL` for staff follow-up). Names are imported verbatim
 (mixed case in the source is preserved).
+
+---
+
+# Full replace from the legacy CSV export (`import_legacy_csv.php`)
+
+Replaces all member accounts, loans and transactions with the legacy system's
+own records, taken from two CSV files exported from the backup:
+
+- `Member Accounts - Current Balances.csv`
+- `Member Transactions - Savings and Loans.csv`
+
+**These files hold members' names and balances. Do not commit them.** Copy them
+straight to the server (for example to `/root/legacy/`).
+
+## Before you run it
+
+Take a backup. The import removes data.
+
+```
+sudo bash /var/www/synccu/platform/backup.sh
+```
+
+## Run
+
+```
+cd /var/www/synccu/platform/database
+# Dry run: does everything, prints the report, then rolls back
+sudo php import_legacy_csv.php --accounts=/root/legacy/balances.csv --transactions=/root/legacy/transactions.csv
+# Real run, only once the dry run report is right
+sudo php import_legacy_csv.php --accounts=/root/legacy/balances.csv --transactions=/root/legacy/transactions.csv --commit
+```
+
+`--names="05=Christmas Club,07=Junior Savers"` names the savings sub-accounts
+the legacy system leaves unnamed. The import can be re-run at any time; each run
+starts from a clean slate.
+
+## What it removes and keeps
+
+Removes, for the tenant: every transaction, every loan and schedule, every
+member account, and the ledger journals auto-posted from those transactions.
+
+Keeps: members (matched by member number, missing ones are created), staff
+logins, settings, loan types, cash locations, the chart of accounts, opening
+balances and manual journals.
+
+## What it brings in
+
+- Accounts that still have a record in the legacy system: open savings and
+  share accounts, outstanding loans, and paid-off loans. Accounts marked
+  "Closed (no current record)" are left out.
+- Every transaction on those accounts, as posted. Loan payments keep the legacy
+  principal and interest split.
+- Imported history never posts to the general ledger and is never recalculated
+  when a later payment is entered out of sequence. Activity after the import
+  date behaves normally.
+
+## Checks it makes
+
+`--commit` refuses to run unless every open account and outstanding loan ends on
+its legacy balance, the savings and loan totals equal the file, and each account
+balance equals its last transaction.
+
+Older lines that carry no running balance in the backup are imported with the
+balance column blank. Where the legacy balance moves with nothing itemised, one
+adjustment line is added and listed in the report.

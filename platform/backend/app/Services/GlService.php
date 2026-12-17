@@ -907,6 +907,7 @@ final class GlService
              LEFT JOIN account_products p ON p.id = a.account_product_id
              LEFT JOIN gl_journal_entries je ON je.tenant_id = tx.tenant_id AND je.source_type = 'transaction' AND je.source_id = tx.id
              WHERE tx.tenant_id = ? AND tx.status = 'completed' AND DATE(tx.created_at) > ? AND je.id IS NULL
+               AND (tx.metadata IS NULL OR JSON_EXTRACT(tx.metadata, '$.no_gl') IS NULL)   -- imported history never posts
              ORDER BY tx.created_at ASC, tx.id ASC LIMIT {$limit}",
             [$t, $go],
         );

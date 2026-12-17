@@ -714,25 +714,32 @@ final class LoanService
     private function getBasePoint(string $loanId, array $loan): array
     {
         $tenantId = $loan['tenant_id'];
+        $meta = is_array($loan['metadata'] ?? null) ? $loan['metadata'] : (json_decode((string) ($loan['metadata'] ?? ''), true) ?: []);
+        // History imported from a legacy system is kept exactly as posted: only
+        // payments made after the import position are ever recalculated.
+        $lock = !empty($meta['history_locked_through']) ? substr((string) $meta['history_locked_through'], 0, 10) : null;
         $payments = [];
         if ($loan['account_id']) {
             $payments = $this->db->fetchAll(
                 "SELECT id, amount, balance_after, metadata, created_at
                  FROM transactions
-                 WHERE tenant_id = ? AND account_id = ? AND type = 'loan_payment' AND status = 'completed'
+                 WHERE tenant_id = ? AND account_id = ? AND type = 'loan_payment' AND status = 'completed'"
+                 . ($lock ? " AND (metadata IS NULL OR JSON_EXTRACT(metadata, '$.source') IS NULL OR JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.source')) <> 'legacy_import')" : '') . "
                  ORDER BY created_at ASC, id ASC",
                 [$tenantId, $loan['account_id']],
             );
         }
         $paidAmount = 0.0;
+        $postedAmount = 0.0;    // payments already counted in the loan's total paid
         $paidPrincipal = 0.0;   // principal already taken off outstanding_balance
         foreach ($payments as $p) {
             $paidAmount += (float) $p['amount'];
             $m = json_decode((string) ($p['metadata'] ?? ''), true) ?: [];
-            // A payment inserted out of sequence has not touched the balance yet
+            // A payment inserted out of sequence has not touched the balance or total paid yet
             if (!empty($m['provisional'])) {
                 continue;
             }
+            $postedAmount += (float) $p['amount'];
             $paidPrincipal += isset($m['principal']) ? (float) $m['principal'] : (float) $p['amount'];
         }
 
@@ -743,10 +750,15 @@ final class LoanService
             [$tenantId, $loan['account_id']],
         ) : null;
 
-        $meta = is_array($loan['metadata'] ?? null) ? $loan['metadata'] : (json_decode((string) ($loan['metadata'] ?? ''), true) ?: []);
         $baseTotalPaid = 0.0;
 
-        if ($disb) {
+        if ($lock) {
+            // Start from the imported position: the balance then was today's balance
+            // plus whatever principal has been paid since
+            $balance = round((float) $loan['outstanding_balance'] + $paidPrincipal, 2);
+            $date = (string) ($meta['last_payment_date'] ?? $lock);
+            $baseTotalPaid = max(0.0, round((float) ($loan['total_paid'] ?? 0) - $postedAmount, 2));
+        } elseif ($disb) {
             // Disbursed in this system: history starts at the principal on the disbursement date
             $balance = (float) ($loan['disbursed_amount'] ?: $loan['principal_amount']);
             $date = (string) $disb['created_at'];
@@ -755,7 +767,7 @@ final class LoanService
             // date, reconstructed from what has been paid since
             $balance = round((float) $loan['outstanding_balance'] + $paidPrincipal, 2);
             $date = (string) $meta['last_payment_date'];
-            $baseTotalPaid = max(0.0, round((float) ($loan['total_paid'] ?? 0) - $paidAmount, 2));
+            $baseTotalPaid = max(0.0, round((float) ($loan['total_paid'] ?? 0) - $postedAmount, 2));
         } else {
             // Imported without an as-of date: the history is being re-keyed from the
             // loan date, so start from the original principal on that date
@@ -768,6 +780,8 @@ final class LoanService
             'balance'         => $balance,
             'base_total_paid' => $baseTotalPaid,
             'payments'        => $payments,
+            'lock'            => $lock,
+            'legacy_paid_rows' => $lock ? (int) ($meta['legacy_paid_rows'] ?? 0) : 0,
         ];
     }
 
@@ -791,8 +805,16 @@ final class LoanService
         $rows = [];
         $replayedAt = date('Y-m-d H:i:s');
 
-        // Rebuild the schedule from scratch: one 'paid' row per payment, then upcoming rows
-        $this->db->query('DELETE FROM loan_schedules WHERE loan_id = ?', [$loanId]);
+        // Rebuild the schedule: one 'paid' row per payment, then upcoming rows.
+        // Paid rows that belong to imported history stay as they are.
+        $numberOffset = 0;
+        if (!empty($base['lock'])) {
+            // The importer numbered the legacy paid rows 1..N; everything after them is rebuilt
+            $numberOffset = (int) $base['legacy_paid_rows'];
+            $this->db->query('DELETE FROM loan_schedules WHERE loan_id = ? AND payment_number > ?', [$loanId, $numberOffset]);
+        } else {
+            $this->db->query('DELETE FROM loan_schedules WHERE loan_id = ?', [$loanId]);
+        }
 
         foreach ($base['payments'] as $i => $p) {
             $pDate = new \DateTimeImmutable(substr((string) $p['created_at'], 0, 10));
@@ -833,7 +855,7 @@ final class LoanService
                 "INSERT INTO loan_schedules
                     (id, loan_id, payment_number, due_date, principal_amount, interest_amount, total_amount, paid_amount, status, paid_at, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, NOW())",
-                [$this->generateUuid(), $loanId, $i + 1, $pDate->format('Y-m-d'), $principalPortion, $interestPortion, $amount, $amount, $p['created_at']],
+                [$this->generateUuid(), $loanId, $numberOffset + $i + 1, $pDate->format('Y-m-d'), $principalPortion, $interestPortion, $amount, $amount, $p['created_at']],
             );
 
             $rows[] = [
