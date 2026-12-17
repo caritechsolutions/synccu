@@ -149,6 +149,8 @@ rsync -a --delete \
     --exclude='vendor/' \
     --exclude='node_modules/' \
     --exclude='storage/logs/' \
+    --exclude='database/.migrations_applied' \
+    --exclude='database/data/' \
     "$SOURCE_DIR/platform/" "$INSTALL_DIR/platform/"
 
 # Restore .env files with correct ownership
@@ -249,14 +251,20 @@ step "Updating Python dependencies..."
 
 API_DIR="$INSTALL_DIR/platform/api"
 
+# The Python API is optional. A failure here must never stop the update before
+# permissions are fixed and services restarted.
 if [ ! -d "$API_DIR/venv" ]; then
-    python3 -m venv "$API_DIR/venv"
+    python3 -m venv "$API_DIR/venv" 2>/dev/null || warn "Could not create the Python environment"
 fi
 
-"$API_DIR/venv/bin/pip" install --upgrade pip -q 2>/dev/null
-"$API_DIR/venv/bin/pip" install -r "$API_DIR/requirements.txt" -q 2>/dev/null && \
-    success "Python packages updated" || \
-    warn "Some packages had warnings"
+if [ -x "$API_DIR/venv/bin/pip" ] && [ -f "$API_DIR/requirements.txt" ]; then
+    "$API_DIR/venv/bin/pip" install --upgrade pip -q 2>/dev/null || true
+    "$API_DIR/venv/bin/pip" install -r "$API_DIR/requirements.txt" -q 2>/dev/null && \
+        success "Python packages updated" || \
+        warn "Python packages were not updated (the main platform does not need them)"
+else
+    info "Python API not set up; skipping"
+fi
 
 ################################################################################
 # 7. Update nginx config for PHP auth endpoint
