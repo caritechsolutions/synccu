@@ -58,15 +58,17 @@ foreach (['accounts', 'transactions'] as $k) {
 
 /** Savings sub-account suffix => [platform account type, name]. */
 $SAVINGS = [
-    '00' => ['regular_shares', 'Regular Shares'],
+    // Confirmed by the credit union's accountant: only the unnumbered account and
+    // sub-account 05 are shares (dividends). Every other sub-account is a deposit (interest).
+    'S'  => ['regular_shares', 'Shares'],
+    '00' => ['savings', 'Regular Deposits'],
     '01' => ['savings', 'Ordinary Deposits'],
     '02' => ['savings', 'Holding Account'],
     '03' => ['savings', 'Special Deposits'],
     '04' => ['savings', 'Y Deposits'],
-    '05' => ['savings', 'Savings Sub-account 05'],
-    '06' => ['permanent_shares', 'Qualifying Shares'],
-    '07' => ['savings', 'Savings Sub-account 07'],
-    'S'  => ['regular_shares', 'Share Account'],   // the member's main share account, kept without a sub-account number
+    '05' => ['permanent_shares', 'Permanent Shares'],
+    '06' => ['savings', 'Deposits 2'],
+    '07' => ['savings', 'Special Deposit - Loan Recovery'],
 ];
 foreach (array_filter(array_map('trim', explode(',', (string) $opts['names']))) as $pair) {
     if (!str_contains($pair, '=')) { fwrite(STDERR, "--names expects pairs like 05=Christmas Club\n"); exit(1); }
@@ -234,7 +236,7 @@ try {
                     [$pid, $tenant, $name, $code, $type, str_contains($type, 'shares') ? 'dividend' : 'interest', 'Legacy sub-account ' . $sfx]);
                 $productId[$sfx] = $pid;
             } else {
-                $db->execute('UPDATE account_products SET name = ? WHERE id = ?', [$name, $p['id']]);
+                $db->execute('UPDATE account_products SET name = ?, category = ?, earning_type = ? WHERE id = ?', [$name, $type, str_contains($type, 'shares') ? 'dividend' : 'interest', $p['id']]);
                 $productId[$sfx] = $p['id'];
             }
         }
