@@ -66,6 +66,7 @@ $SAVINGS = [
     '05' => ['savings', 'Savings Sub-account 05'],
     '06' => ['permanent_shares', 'Qualifying Shares'],
     '07' => ['savings', 'Savings Sub-account 07'],
+    'S'  => ['regular_shares', 'Share Account'],   // the member's main share account, kept without a sub-account number
 ];
 foreach (array_filter(array_map('trim', explode(',', (string) $opts['names']))) as $pair) {
     if (!str_contains($pair, '=')) { fwrite(STDERR, "--names expects pairs like 05=Christmas Club\n"); exit(1); }
