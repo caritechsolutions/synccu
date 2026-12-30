@@ -464,7 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const user = JSON.parse(localStorage.getItem('synccu-user'));
     if (user) {
       const subtitle = document.querySelector('.page-subtitle');
-      if (subtitle) subtitle.textContent = 'Welcome back, ' + (user.first_name || 'Admin') + '. Here is your credit union overview.';
+      if (subtitle) subtitle.textContent = 'Welcome back, ' + (user.first_name || 'Admin') + '. Here is today’s overview.';
       const avatarEl = document.querySelector('.avatar');
       if (avatarEl && user.first_name && user.last_name) {
         avatarEl.textContent = user.first_name[0] + user.last_name[0];
