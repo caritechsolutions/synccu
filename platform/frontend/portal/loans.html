@@ -6,6 +6,7 @@
     <meta name="description" content="SyncCU - Loans">
     <title>Loans - SyncCU</title>
     <link rel="stylesheet" href="../css/app.css">
+    <link rel="stylesheet" href="../css/portal.css">
     <script>if (!localStorage.getItem('synccu-token')) { window.location.href = 'login.html'; }</script>
 </head>
 <body class="portal-body">
@@ -237,6 +238,7 @@
 </div>
 
 <script src="../js/app.js"></script>
+<script src="../js/portal-common.js"></script>
 <script src="../js/auth.js"></script>
 <script>
 (function() {
@@ -294,13 +296,17 @@
             paymentSelect.innerHTML = '<option value="">Select loan...</option>';
 
             container.innerHTML = loans.map((loan, idx) => {
-                const total = loan.total_amount || loan.original_amount || 1;
-                const paid = loan.amount_paid || 0;
-                const remaining = loan.remaining_balance || (total - paid);
-                const paidPercent = Math.round((paid / total) * 100);
+                // Principal repaid so far, measured against what was borrowed on the current note
+                const total = Number(loan.principal_amount || loan.total_amount || 0);
+                const remaining = Number(loan.outstanding_balance ?? loan.remaining_balance ?? 0);
+                const paid = Math.max(0, total - remaining);
+                const paidPercent = total > 0 ? Math.max(0, Math.min(100, Math.round((paid / total) * 100))) : 0;
+                const loanTitle = loan.purpose || loan.name || loan.loan_type || 'Loan';
+                const payable = ['active', 'delinquent'].includes(loan.status) && remaining > 0;
+                const statusLabel = String(loan.status || 'active').replace(/_/g, ' ');
 
-                paymentSelect.add(new Option(
-                    `${loan.name || loan.loan_type || 'Loan'} - ${Format.currency(loan.monthly_payment || 0)}/mo`,
+                if (payable) paymentSelect.add(new Option(
+                    `${loanTitle} ${loan.loan_number || ''} - ${Format.currency(loan.monthly_payment || 0)}/mo`,
                     loan.id
                 ));
 
@@ -308,16 +314,16 @@
                     <div class="portal-loan-card">
                         <div class="portal-loan-card-header">
                             <div>
-                                <h4 class="portal-loan-card-title">${loan.name || loan.loan_type || 'Loan'}</h4>
+                                <h4 class="portal-loan-card-title">${loanTitle}</h4>
                                 <span class="portal-loan-card-number">${loan.loan_number || `#${loan.id}`}</span>
                             </div>
-                            <span class="portal-status-badge portal-status-badge--${(loan.status || 'active').toLowerCase()}">${loan.status || 'Active'}</span>
+                            <span class="portal-status-badge portal-status-badge--${(loan.status || 'active').toLowerCase()}">${statusLabel}</span>
                         </div>
 
                         <div class="portal-loan-progress">
                             <div class="portal-loan-progress-header">
-                                <span>${Format.currency(paid)} paid</span>
-                                <span>${Format.currency(total)} total</span>
+                                <span>${Format.currency(paid)} repaid</span>
+                                <span>${Format.currency(total)} borrowed</span>
                             </div>
                             <div class="portal-progress-bar">
                                 <div class="portal-progress-fill portal-progress-fill--purple" style="width:${paidPercent}%"></div>
@@ -332,7 +338,7 @@
                             </div>
                             <div class="portal-loan-stat">
                                 <span class="portal-loan-stat-label">Interest Rate</span>
-                                <span class="portal-loan-stat-value">${loan.interest_rate ? (loan.interest_rate * 100).toFixed(2) + '%' : 'N/A'}</span>
+                                <span class="portal-loan-stat-value">${loan.interest_rate != null ? Number(loan.interest_rate).toFixed(2) + '%' : 'N/A'}</span>
                             </div>
                             <div class="portal-loan-stat">
                                 <span class="portal-loan-stat-label">Remaining</span>
@@ -345,7 +351,7 @@
                         </div>
 
                         <div class="portal-loan-card-actions">
-                            <button class="btn btn-primary btn-sm portal-make-payment-btn" data-loan-id="${loan.id}" data-loan-amount="${loan.monthly_payment || 0}">Make Payment</button>
+                            ${payable ? `<button class="btn btn-primary btn-sm portal-make-payment-btn" data-loan-id="${loan.id}" data-loan-amount="${loan.monthly_payment || 0}">Make Payment</button>` : ''}
                             <button class="btn btn-outline btn-sm portal-view-schedule-btn" data-loan-id="${loan.id}" data-loan-index="${idx}">View Schedule</button>
                         </div>
                     </div>`;
@@ -467,9 +473,9 @@
         btn.innerHTML = '<span class="spinner spinner-sm"></span> Processing...';
 
         try {
-            await api.post(`/loans/${loanId}/payments`, {
+            await api.post(`/loans/${loanId}/payment`, {
                 amount,
-                payment_date: date,
+                method: 'account',
                 from_account_id: fromAccountId
             });
             toast.success('Payment submitted successfully!');
@@ -500,11 +506,12 @@
         btn.innerHTML = '<span class="spinner spinner-sm"></span> Submitting...';
 
         try {
-            await api.post('/loans/applications', {
-                loan_type: type,
-                requested_amount: amount,
+            await api.post('/applications', {
+                app_type: 'loan',
+                product: type,
+                amount,
                 term_months: parseInt(term),
-                purpose
+                details: purpose
             });
             toast.success('Loan application submitted! We will review and contact you soon.');
             ModalManager.close('loanApplicationModal');

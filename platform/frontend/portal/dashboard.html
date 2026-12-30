@@ -6,6 +6,7 @@
     <meta name="description" content="SyncCU - Member Banking Dashboard">
     <title>Dashboard - SyncCU</title>
     <link rel="stylesheet" href="../css/app.css">
+    <link rel="stylesheet" href="../css/portal.css">
     <script>if (!localStorage.getItem('synccu-token')) { window.location.href = 'login.html'; }</script>
 </head>
 <body class="portal-body">
@@ -184,6 +185,7 @@
 </main>
 
 <script src="../js/app.js"></script>
+<script src="../js/portal-common.js"></script>
 <script src="../js/auth.js"></script>
 <script>
 (function() {
@@ -257,6 +259,9 @@
             const typeConfig = {
                 savings: { icon: '#icon-savings', color: 'blue', label: 'Savings' },
                 checking: { icon: '#icon-checking', color: 'green', label: 'Checking' },
+                term_deposit: { icon: '#icon-savings', color: 'blue', label: 'Term Deposit' },
+                regular_shares: { icon: '#icon-wallet', color: 'teal', label: 'Shares' },
+                permanent_shares: { icon: '#icon-wallet', color: 'teal', label: 'Permanent Shares' },
                 loan: { icon: '#icon-loan', color: 'purple', label: 'Loan' }
             };
 
@@ -294,7 +299,7 @@
             }
 
             container.innerHTML = transactions.map(tx => {
-                const isCredit = tx.type === 'credit' || tx.amount > 0;
+                const isCredit = Format.isCredit(tx);
                 const absAmount = Math.abs(tx.amount);
                 return `
                     <div class="portal-transaction-item">
@@ -325,20 +330,24 @@
 
             const card = document.getElementById('loanSummary');
             const content = document.getElementById('loanSummaryContent');
-            card.style.display = '';
 
-            const loan = loans[0]; // Show primary loan
-            const paidPercent = loan.total_amount ? Math.round((loan.amount_paid / loan.total_amount) * 100) : 0;
+            const active = loans.filter(l => ['active', 'delinquent'].includes(l.status) && Number(l.outstanding_balance) > 0);
+            if (!active.length) return;
+            const loan = active.sort((x, y) => Number(y.outstanding_balance) - Number(x.outstanding_balance))[0];
+            card.style.display = '';
+            const borrowed = Number(loan.principal_amount || loan.total_amount || 0);
+            const owing = Number(loan.outstanding_balance ?? loan.remaining_balance ?? 0);
+            const paidPercent = borrowed > 0 ? Math.max(0, Math.min(100, Math.round(((borrowed - owing) / borrowed) * 100))) : 0;
 
             content.innerHTML = `
                 <div class="portal-loan-info">
-                    <h4 class="portal-loan-name">${loan.name || loan.loan_type || 'Loan'}</h4>
+                    <h4 class="portal-loan-name">${loan.purpose || loan.name || loan.loan_type || 'Loan'} <span style="color:var(--text-muted);font-weight:500;font-size:.8rem">${loan.loan_number || ''}</span></h4>
                     <div class="portal-progress-bar">
                         <div class="portal-progress-fill" style="width:${paidPercent}%"></div>
                     </div>
                     <div class="portal-loan-stats">
                         <span>${paidPercent}% paid</span>
-                        <span>${Format.currency(loan.remaining_balance || 0)} remaining</span>
+                        <span>${Format.currency(owing)} remaining</span>
                     </div>
                     <div class="portal-loan-next-payment">
                         <span>Next payment: ${loan.next_payment_date ? Format.date(loan.next_payment_date) : 'N/A'}</span>

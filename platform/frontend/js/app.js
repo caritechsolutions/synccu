@@ -32,7 +32,7 @@ class ApiClient {
     }
 
     async request(method, endpoint, data = null, options = {}) {
-        const url = `${this.baseUrl}${endpoint}`;
+        let url = `${this.baseUrl}${endpoint}`;
         const headers = {
             'Content-Type': 'application/json',
             ...options.headers
@@ -71,7 +71,7 @@ class ApiClient {
             const result = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                throw { status: response.status, message: result.message || result.detail || 'Request failed', data: result };
+                throw { status: response.status, message: result.error || result.message || result.detail || 'Request failed', data: result };
             }
 
             return result;
@@ -89,7 +89,9 @@ class ApiClient {
                 body: JSON.stringify({ refresh_token: this.refreshToken })
             });
             if (response.ok) {
-                const data = await response.json();
+                const body = await response.json();
+                const data = body.data || body;   // the API wraps its payload in { data }
+                if (!data.access_token) return false;
                 this.setTokens(data.access_token, data.refresh_token || this.refreshToken);
                 return true;
             }
@@ -268,6 +270,18 @@ class FormValidator {
 // Formatting Utilities
 // ============================================
 const Format = {
+    /** Money coming in to the member's account (true) or going out (false). Amounts are stored unsigned. */
+    isCredit(tx) {
+        const type = String(tx.type || '');
+        if (['withdrawal', 'fee', 'late_fee', 'payment', 'loan_payment', 'expense', 'external_transfer'].includes(type)) return false;
+        if (type === 'transfer') {
+            let meta = tx.metadata;
+            if (typeof meta === 'string') { try { meta = JSON.parse(meta); } catch (e) { meta = null; } }
+            return !(meta && meta.direction === 'out');
+        }
+        if (type === 'adjustment' || type === 'credit' || type === 'debit') return type === 'credit' || Number(tx.amount) > 0;
+        return true;
+    },
     currency(amount, currency = 'USD') {
         return new Intl.NumberFormat('en-US', {
             style: 'currency',

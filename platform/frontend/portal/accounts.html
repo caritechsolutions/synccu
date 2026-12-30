@@ -6,6 +6,7 @@
     <meta name="description" content="SyncCU - Account Details">
     <title>Accounts - SyncCU</title>
     <link rel="stylesheet" href="../css/app.css">
+    <link rel="stylesheet" href="../css/portal.css">
     <style>
         /* Total Share Balance summary tile */
         .portal-share-summary {
@@ -237,6 +238,7 @@
 </main>
 
 <script src="../js/app.js"></script>
+<script src="../js/portal-common.js"></script>
 <script src="../js/auth.js"></script>
 <script>
 (function() {
@@ -507,7 +509,7 @@
             }
 
             const html = transactions.map(tx => {
-                const isCredit = tx.type === 'credit' || tx.amount > 0;
+                const isCredit = Format.isCredit(tx);
                 const absAmount = Math.abs(tx.amount);
                 return `
                     <div class="portal-transaction-item portal-transaction-item--detailed">

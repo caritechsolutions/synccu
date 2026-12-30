@@ -51,7 +51,8 @@ class AuthManager {
     async getCurrentUser() {
         if (this.user) return this.user;
         try {
-            this.user = await this.api.get('/auth/me');
+            const res = await this.api.get('/auth/me');
+            this.user = (res && res.data) || res;
             return this.user;
         } catch {
             return null;
