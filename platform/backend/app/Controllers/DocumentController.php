@@ -79,6 +79,7 @@ final class DocumentController
         }
 
         $docs = $this->documents->getByEntity($entityType, $entityId);
+        $docs = array_values(array_filter($docs, fn(array $d): bool => $this->mayAccess($request, $d)));
 
         return Response::ok($docs);
     }
@@ -93,7 +94,7 @@ final class DocumentController
         $docId = $request->param('id');
         $doc = $this->documents->findById($docId);
 
-        if ($doc === null) {
+        if ($doc === null || !$this->mayAccess($request, $doc)) {
             return Response::error('Document not found', 404);
         }
 
@@ -116,11 +117,32 @@ final class DocumentController
     {
         $docId = $request->param('id');
 
+        $doc = $this->documents->findById((string) $docId);
+        if ($doc === null || !$this->mayAccess($request, $doc)) {
+            return Response::error('Document not found', 404);
+        }
+
         try {
             $this->documents->delete($docId);
             return Response::noContent();
         } catch (\RuntimeException $e) {
             return Response::error($e->getMessage(), $e->getCode() >= 400 ? $e->getCode() : 400);
         }
+    }
+
+    /**
+     * Staff may open any document in the tenant. A member may open only what
+     * they uploaded themselves or what is filed against their own record.
+     */
+    private function mayAccess(Request $request, array $doc): bool
+    {
+        if (in_array($request->getAttribute('role'), ['admin', 'super_admin', 'manager', 'teller'], true)) {
+            return true;
+        }
+        $userId = (string) $request->getAttribute('user_id');
+        return $userId !== '' && (
+            (string) ($doc['uploaded_by'] ?? '') === $userId
+            || (($doc['entity_type'] ?? '') === 'user' && (string) ($doc['entity_id'] ?? '') === $userId)
+        );
     }
 }

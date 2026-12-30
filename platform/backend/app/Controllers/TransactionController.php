@@ -62,11 +62,23 @@ final class TransactionController
         $db       = \App\Core\Database::getInstance();
         $tenantId = $db->getTenantId();
         $page     = max(1, (int) ($request->query('page', '1')));
-        $perPage  = min(100, max(1, (int) ($request->query('per_page', '20'))));
+        $perPage  = min(100, max(1, (int) ($request->query('per_page', $request->query('limit', '20')))));
         $offset   = ($page - 1) * $perPage;
 
         $params = [$tenantId];
         $where  = 'WHERE t.tenant_id = ?';
+
+        // A member sees only the transactions on their own accounts
+        if (!in_array($request->getAttribute('role'), self::STAFF_ROLES, true)) {
+            $where .= ' AND t.account_id IN (SELECT ma.id FROM accounts ma WHERE ma.tenant_id = ? AND ma.user_id = ?)';
+            $params[] = $tenantId;
+            $params[] = (string) $request->getAttribute('user_id');
+        }
+        $accountId = $request->query('account_id');
+        if ($accountId !== null && $accountId !== '') {
+            $where .= ' AND t.account_id = ?';
+            $params[] = $accountId;
+        }
 
         $type = $request->query('type');
         if ($type !== null && $type !== '' && $type !== 'all') {
@@ -433,11 +445,10 @@ final class TransactionController
         $userId = $request->getAttribute('user_id');
         $role   = $request->getAttribute('role');
 
-        // Members can only deposit to their own accounts
-        if (!in_array($role, ['admin', 'super_admin', 'manager', 'teller'], true)) {
-            if (!$this->accounts->verifyOwnership($request->input('account_id'), $userId)) {
-                return Response::error('You can only deposit to your own accounts', 403);
-            }
+        // A deposit means cash or a cheque was handed over the counter, so only
+        // staff can record one. A member cannot credit an account themselves.
+        if (!in_array($role, self::STAFF_ROLES, true)) {
+            return Response::error('Deposits are recorded by credit union staff.', 403);
         }
 
         $account = $this->accounts->findById($request->input('account_id'));
@@ -516,10 +527,9 @@ final class TransactionController
         $userId = $request->getAttribute('user_id');
         $role   = $request->getAttribute('role');
 
-        if (!in_array($role, ['admin', 'super_admin', 'manager', 'teller'], true)) {
-            if (!$this->accounts->verifyOwnership($request->input('account_id'), $userId)) {
-                return Response::error('You can only withdraw from your own accounts', 403);
-            }
+        // A withdrawal pays cash out at the counter, so only staff can record one
+        if (!in_array($role, self::STAFF_ROLES, true)) {
+            return Response::error('Withdrawals are recorded by credit union staff.', 403);
         }
 
         $account = $this->accounts->findById($request->input('account_id'));
@@ -662,10 +672,9 @@ final class TransactionController
         $userId = $request->getAttribute('user_id');
         $role   = $request->getAttribute('role');
 
-        if (!in_array($role, ['admin', 'super_admin', 'manager', 'teller'], true)) {
-            if (!$this->accounts->verifyOwnership($request->input('account_id'), $userId)) {
-                return Response::error('You can only transfer from your own accounts', 403);
-            }
+        // Staff send funds outside the credit union and set the fee; a member cannot do either
+        if (!in_array($role, self::STAFF_ROLES, true)) {
+            return Response::error('External transfers are arranged by credit union staff.', 403);
         }
 
         try {
@@ -703,6 +712,10 @@ final class TransactionController
 
         if ($validator->fails()) {
             return Response::validationError($validator->errors());
+        }
+
+        if (!in_array($request->getAttribute('role'), self::STAFF_ROLES, true)) {
+            return Response::error('Forbidden', 403);
         }
 
         $txnId    = $request->param('id');
