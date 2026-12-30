@@ -240,7 +240,7 @@
         }
 
         const accountOptions = eligibleAccounts.map(a => {
-            const label = `${titleCase(a.account_type)} ${Format.accountNumber(a.account_number)} — ${Format.currency(a.balance)}`;
+            const label = `${a.name || titleCase(String(a.account_type).replace(/_/g, ' '))} ${Format.accountNumber(a.account_number)} — ${Format.currency(a.balance)}`;
             return `<option value="${escapeHtml(a.id)}">${escapeHtml(label)}</option>`;
         }).join('');
 
@@ -408,7 +408,7 @@
     async function loadPayments() {
         try {
             const resp = await api.get('/billpay');
-            const payments = (resp.data && resp.data.payments) || [];
+            const payments = ((resp.data && resp.data.payments) || []).slice(0, 12);   // the most recent dozen
 
             if (!payments.length) {
                 paymentsList.innerHTML = '<p class="portal-empty-state">No payments yet.</p>';
